@@ -1,12 +1,12 @@
 import { Router } from "express";
-import userRoute from "../features/user/user.route";
-import authenticationRoute from "../features/authentication/authentication.route";
-import classRoute from "../features/class/class.route";
-import userClassRoute from "../features/userClass/userClass.route";
-import sessionRoute from "../features/session/session.route";
-import contentRoute from "../features/content/content.route";
-import sessionContentRoute from "../features/sessionContent/sessionContent.route";
-import fileRoute from "../features/file/file.route";
+import userRoute from "../features/user/route/user.route";
+import authenticationRoute from "../features/authentication/route/authentication.route";
+import classRoute from "../features/class/route/class.route";
+import userClassRoute from "../features/userClass/route/userClass.route";
+import sessionRoute from "../features/session/route/session.route";
+import contentRoute from "../features/content/route/content.route";
+import sessionContentRoute from "../features/sessionContent/route/sessionContent.route";
+import fileRoute from "../features/file/route/file.route";
 
 const router = Router();
 
