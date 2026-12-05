@@ -25,6 +25,7 @@ A full‑stack Learning Management System built with modern web technologies, su
 * TypeScript
 * Prisma ORM
 * PostgreSQL
+* RustFS (S3-compatible object storage)
 * JWT Authentication
 
 ### Frontend
@@ -95,6 +96,7 @@ docker compose exec backend npx prisma db seed
 | ------------- | ---------------------------------------------- |
 | Frontend      | [http://localhost:5173](http://localhost:5173) |
 | Backend API   | [http://localhost:3000](http://localhost:3000) |
+| RustFS Console | [http://localhost:9001](http://localhost:9001) |
 | Prisma Studio | [http://localhost:5555](http://localhost:5555) |
 
 ---
@@ -149,7 +151,15 @@ DATABASE_URL=
 JWT_SECRET=
 REFRESH_TOKEN_SECRET=
 PORT=3000
+STORAGE_ENDPOINT=localhost
+STORAGE_PORT=9000
+STORAGE_USE_SSL=false
+STORAGE_ACCESS_KEY=lmsrustfs
+STORAGE_SECRET_KEY=lms-rustfs-secret
+STORAGE_BUCKET=lms-files
 ```
+
+Docker Compose starts RustFS with the local-development credentials above and persists uploaded files in the `rustfs-data` volume. Change these credentials before deploying outside a local development environment. The RustFS Console uses the same credentials.
 
 ### Frontend (.env)
 

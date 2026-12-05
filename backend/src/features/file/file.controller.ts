@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { FileService } from "./file.service";
 import { BadRequestError } from "../../common/errors/BadRequestError";
 import { NotFoundError } from "../../common/errors/NotFoundError";
+import { pipeline } from "node:stream/promises";
 
 export const fileController = {
     async uploadFile(req: Request, res: Response) {
@@ -20,7 +21,9 @@ export const fileController = {
             throw new NotFoundError("FILE.NOT_FOUND");
         }
 
-        res.download(file.filepath, file.filename);
+        const fileStream = await FileService.download(file.filepath);
+        res.attachment(file.filename);
+        await pipeline(fileStream, res);
     },
 
     async createLink(req: Request, res: Response) {
