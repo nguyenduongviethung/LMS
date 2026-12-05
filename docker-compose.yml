@@ -1,94 +1,94 @@
 services:
-  db:
-    image: postgres:16
-    container_name: db
-    environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: appdb
-    volumes:
-      - db-data:/var/lib/postgresql/data
+    db:
+        image: postgres:16
+        container_name: db
+        environment:
+        POSTGRES_USER: user
+        POSTGRES_PASSWORD: password
+        POSTGRES_DB: appdb
+        volumes:
+        - db-data:/var/lib/postgresql/data
 
-  rustfs-volume-permissions:
-    image: alpine:3.24
-    user: root
-    network_mode: none
-    command:
-      - sh
-      - -ec
-      - |
-        for dir in /data /logs; do
-          if [ "$$(stat -c %u:%g "$$dir")" != "10001:10001" ]; then
-            chown -R 10001:10001 "$$dir"
-          fi
-        done
-    volumes:
-      - rustfs-data:/data
-      - rustfs-logs:/logs
-    restart: "no"
+    rustfs-volume-permissions:
+        image: alpine:3.24
+        user: root
+        network_mode: none
+        command:
+        - sh
+        - -ec
+        - |
+            for dir in /data /logs; do
+            if [ "$$(stat -c %u:%g "$$dir")" != "10001:10001" ]; then
+                chown -R 10001:10001 "$$dir"
+            fi
+            done
+        volumes:
+        - rustfs-data:/data
+        - rustfs-logs:/logs
+        restart: "no"
 
-  rustfs:
-    image: rustfs/rustfs:latest
-    container_name: rustfs
-    security_opt:
-      - no-new-privileges:true
-    depends_on:
-      rustfs-volume-permissions:
-        condition: service_completed_successfully
-    environment:
-      RUSTFS_VOLUMES: /data
-      RUSTFS_ADDRESS: 0.0.0.0:9000
-      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
-      RUSTFS_CONSOLE_ENABLE: "true"
-      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
-      RUSTFS_ACCESS_KEY: lmsrustfs
-      RUSTFS_SECRET_KEY: lms-rustfs-secret
-      RUSTFS_OBS_LOGGER_LEVEL: info
-      RUSTFS_OBS_LOG_DIRECTORY: /logs
-    volumes:
-      - rustfs-data:/data
-      - rustfs-logs:/logs
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health/ready"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+    rustfs:
+        image: rustfs/rustfs:latest
+        container_name: rustfs
+        security_opt:
+        - no-new-privileges:true
+        depends_on:
+        rustfs-volume-permissions:
+            condition: service_completed_successfully
+        environment:
+        RUSTFS_VOLUMES: /data
+        RUSTFS_ADDRESS: 0.0.0.0:9000
+        RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+        RUSTFS_CONSOLE_ENABLE: "true"
+        RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
+        RUSTFS_ACCESS_KEY: lmsrustfs
+        RUSTFS_SECRET_KEY: lms-rustfs-secret
+        RUSTFS_OBS_LOGGER_LEVEL: info
+        RUSTFS_OBS_LOG_DIRECTORY: /logs
+        volumes:
+            - rustfs-data:/data
+            - rustfs-logs:/logs
+        ports:
+            - "9000:9000"
+            - "9001:9001"
+        healthcheck:
+        test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health/ready"]
+        interval: 30s
+        timeout: 10s
+        retries: 3
+        start_period: 40s
 
-  backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
-    env_file:
-      - ./backend/.env
-    environment:
-      STORAGE_ENDPOINT: rustfs
-      STORAGE_PORT: 9000
-      STORAGE_USE_SSL: "false"
-      STORAGE_ACCESS_KEY: lmsrustfs
-      STORAGE_SECRET_KEY: lms-rustfs-secret
-      STORAGE_BUCKET: lms-files
-    depends_on:
-      db:
-        condition: service_started
-      rustfs:
-        condition: service_healthy
-    ports:
-      - "3000:3000"
+    backend:
+        build:
+        context: .
+        dockerfile: backend/Dockerfile
+        env_file:
+            - ./backend/.env
+        environment:
+        STORAGE_ENDPOINT: rustfs
+        STORAGE_PORT: 9000
+        STORAGE_USE_SSL: "false"
+        STORAGE_ACCESS_KEY: lmsrustfs
+        STORAGE_SECRET_KEY: lms-rustfs-secret
+        STORAGE_BUCKET: lms-files
+        depends_on:
+        db:
+            condition: service_started
+        rustfs:
+            condition: service_healthy
+        ports:
+            - "3000:3000"
 
-  frontend:
-    build:
-      context: .
-      dockerfile: frontend/Dockerfile
-    depends_on:
-      - backend
-    ports:
-      - "80:80"
+    frontend:
+        build:
+        context: .
+        dockerfile: frontend/Dockerfile
+        depends_on:
+            - backend
+        ports:
+            - "80:80"
 
 volumes:
-  db-data:
-  rustfs-data:
-  rustfs-logs:
+    db-data:
+    rustfs-data:
+    rustfs-logs:

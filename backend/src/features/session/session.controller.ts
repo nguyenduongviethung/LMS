@@ -1,8 +1,5 @@
 import { Request, Response } from "express";
 import { SessionService } from "./session.service";
-// import { ContentService } from "../content/content.service";
-// import { AttendanceService } from "../attendance/attendance.service";
-// import { TaskResultService } from "../taskResult/taskResult.service";
 import { CreateSessionDTO, UpdateSessionDTO } from "@shared/src/types/session.types";
 import { UserIdentity } from "@shared/src/types/user.types";
 import { ContentService } from "../content/content.service";

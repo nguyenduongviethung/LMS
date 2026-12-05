@@ -15,7 +15,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
         });
     }
 
-    // fallback rất hiếm khi xảy ra
+    // If the error is not an instance of HttpError or Error, we can handle it as an unknown error
     return res.status(500).json({
         error: "Unknown error"
     });

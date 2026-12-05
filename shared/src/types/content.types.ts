@@ -20,6 +20,6 @@ export interface ContentPublicDTO {
     }[];
 }
 
-export interface CreateContentDTO extends z.infer<typeof CreateContentSchema> {}
+export interface CreateContentDTO extends z.infer<typeof CreateContentSchema> { }
 
-export interface UpdateContentDTO extends z.infer<typeof UpdateContentSchema> {}
+export interface UpdateContentDTO extends z.infer<typeof UpdateContentSchema> { }

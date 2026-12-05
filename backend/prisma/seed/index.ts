@@ -5,18 +5,18 @@ import { seedSessions } from './seed.session';
 import { seedContents } from './seed.contents';
 
 async function main() {
-  await seedUsers();
-  await seedClasses();
-  await seedUserClasses();
-  await seedSessions();
-  await seedContents();
+    await seedUsers();
+    await seedClasses();
+    await seedUserClasses();
+    await seedSessions();
+    await seedContents();
 }
 
 main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    process.exit(0);
-  });
+    .catch((e) => {
+        console.error(e);
+        process.exit(1);
+    })
+    .finally(async () => {
+        process.exit(0);
+    });

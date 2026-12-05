@@ -18,6 +18,6 @@ export interface ClassPublicDTO {
     updatedAt: Date;
 }
 
-export interface CreateClassDTO extends z.infer<typeof CreateClassSchema>{}
+export interface CreateClassDTO extends z.infer<typeof CreateClassSchema> { }
 
-export interface UpdateClassDTO extends z.infer<typeof UpdateClassSchema>{}
+export interface UpdateClassDTO extends z.infer<typeof UpdateClassSchema> { }

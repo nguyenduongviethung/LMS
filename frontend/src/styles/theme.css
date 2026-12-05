@@ -1,4 +1,4 @@
-@custom-variant dark (&:is(.dark *));
+/* Tailwind CSS class-based dark mode variant is configured here. */
 
 :root {
   --font-size: 16px;

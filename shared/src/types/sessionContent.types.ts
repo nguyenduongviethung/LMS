@@ -8,5 +8,5 @@ export interface SessionContentPublicDTO {
 
 export interface CreateSessionContentDTO {
     sessionId: number;
-    contentId: number;   
+    contentId: number;
 }

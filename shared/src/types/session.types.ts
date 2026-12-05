@@ -20,6 +20,6 @@ export interface SessionPublicDTO {
     } | null;
 }
 
-export interface CreateSessionDTO extends z.infer<typeof CreateSessionSchema> {}
+export interface CreateSessionDTO extends z.infer<typeof CreateSessionSchema> { }
 
-export interface UpdateSessionDTO extends z.infer<typeof UpdateSessionSchema> {}
+export interface UpdateSessionDTO extends z.infer<typeof UpdateSessionSchema> { }
