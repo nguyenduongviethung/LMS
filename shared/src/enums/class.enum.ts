@@ -1,7 +1,7 @@
 export const ClassStatus = {
-    OPEN: 'OPEN',
-    CLOSED: 'CLOSED',
-    ARCHIVED: 'ARCHIVED'
+  OPEN: 'OPEN',
+  CLOSED: 'CLOSED',
+  ARCHIVED: 'ARCHIVED'
 } as const;
 
 // Type = 'OPEN' | 'CLOSED' | 'ARCHIVED'

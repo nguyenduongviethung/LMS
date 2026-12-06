@@ -5,19 +5,19 @@ import { z } from "zod";
 import { ContentFileRole } from "../enums/contentFile.enum";
 
 export interface ContentPublicDTO {
-    contentId: number;
-    name: string;
-    description: string;
-    deadline: Date | null;
-    cutoffScore: number | null;
-    type: ContentType;
-    createdAt: Date;
-    updatedAt: Date;
-    deletedAt: Date | null;
-    contentFiles: {
-        file: FilePublicDTO;
-        role: ContentFileRole;
-    }[];
+  contentId: number;
+  name: string;
+  description: string;
+  deadline: Date | null;
+  cutoffScore: number | null;
+  type: ContentType;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+  contentFiles: {
+    file: FilePublicDTO;
+    role: ContentFileRole;
+  }[];
 }
 
 export interface CreateContentDTO extends z.infer<typeof CreateContentSchema> { }

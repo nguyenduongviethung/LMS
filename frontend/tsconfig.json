@@ -1,25 +1,25 @@
 {
-    "compilerOptions": {
-        "target": "ESNext",
-        "module": "ESNext",
-        "moduleResolution": "Bundler",
-        "jsx": "react-jsx",
-        "strict": true,
-        "paths": {
-            "@/*": [
-                "./src/*"
-            ],
-            "@shared/*": [
-                "../shared/*"
-            ]
-        },
-        "types": [
-            "vite/client"
-        ]
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@shared/*": [
+        "../shared/*"
+      ]
     },
-    "include": [
-        "src",
-        "vite-env.d.ts",
-        "../shared/src"
+    "types": [
+      "vite/client"
     ]
+  },
+  "include": [
+    "src",
+    "vite-env.d.ts",
+    "../shared/src"
+  ]
 }

@@ -5,12 +5,12 @@ import { UserClassRole } from "../enums/userClass.enum";
 import { CreateUserClassSchema, UpdateUserClassSchema } from "../schema/userClass.schema";
 
 export interface UserClassPublicDTO {
-    userClassId: number;
-    user: UserPublicDTO;
-    class: ClassPublicDTO;
-    role: UserClassRole;
-    enrolledAt: Date;
-    deletedAt: Date | null;
+  userClassId: number;
+  user: UserPublicDTO;
+  class: ClassPublicDTO;
+  role: UserClassRole;
+  enrolledAt: Date;
+  deletedAt: Date | null;
 }
 
 export interface CreateUserClassDTO extends z.infer<typeof CreateUserClassSchema> { }

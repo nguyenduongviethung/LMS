@@ -21,114 +21,114 @@ import { FileProvider } from './features/file/FileContext';
 import { SessionDetailPage } from './features/session/SessionDetailPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const { isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
 
-    if (!isAuthenticated) {
-        return <Navigate to="/login" replace />;
-    }
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
 
-    return <>{children}</>;
+  return <>{children}</>;
 };
 
 const AppRoutes: React.FC = () => {
-    const { isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
 
-    return (
-        <Routes>
-            <Route
-                path="/login"
-                element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
-            />
-            <Route
-                path="/"
-                element={
-                    <ProtectedRoute>
-                        <Layout />
-                    </ProtectedRoute>
-                }
-            >
-                <Route index element={<DashboardPage />} />
-                <Route
-                    path="users"
-                    element={
-                        <UserProvider>
-                            <UsersPage />
-                        </UserProvider>
-                    }
-                />
-                <Route
-                    path="users/:userId"
-                    element={
-                        <UserProvider>
-                            <ClassProvider>
-                                <UserClassProvider>
-                                    <UserDetailPage />
-                                </UserClassProvider>
-                            </ClassProvider>
-                        </UserProvider>
-                    }
-                />
-                <Route
-                    path="classes"
-                    element={
-                        <ClassProvider>
-                            <ClassesPage />
-                        </ClassProvider>
-                    }
-                />
-                <Route
-                    path="classes/:classId"
-                    element={
-                        <ClassProvider>
-                            <SessionProvider>
-                                <UserProvider>
-                                    <UserClassProvider>
-                                        <ClassDetailPage />
-                                    </UserClassProvider>
-                                </UserProvider>
-                            </SessionProvider>
-                        </ClassProvider>
-                    }
-                />
-                <Route
-                    path="user-classes/:userClassId"
-                    element={
-                        <UserClassProvider>
-                            <SessionProvider>
-                                <AttendanceProvider>
-                                    <UserClassPage />
-                                </AttendanceProvider>
-                            </SessionProvider>
-                        </UserClassProvider>
-                    }
-                />
-                {/* <Route path="programs" element={<ProgramsPage />} />
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
+      />
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <Layout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<DashboardPage />} />
+        <Route
+          path="users"
+          element={
+            <UserProvider>
+              <UsersPage />
+            </UserProvider>
+          }
+        />
+        <Route
+          path="users/:userId"
+          element={
+            <UserProvider>
+              <ClassProvider>
+                <UserClassProvider>
+                  <UserDetailPage />
+                </UserClassProvider>
+              </ClassProvider>
+            </UserProvider>
+          }
+        />
+        <Route
+          path="classes"
+          element={
+            <ClassProvider>
+              <ClassesPage />
+            </ClassProvider>
+          }
+        />
+        <Route
+          path="classes/:classId"
+          element={
+            <ClassProvider>
+              <SessionProvider>
+                <UserProvider>
+                  <UserClassProvider>
+                    <ClassDetailPage />
+                  </UserClassProvider>
+                </UserProvider>
+              </SessionProvider>
+            </ClassProvider>
+          }
+        />
+        <Route
+          path="user-classes/:userClassId"
+          element={
+            <UserClassProvider>
+              <SessionProvider>
+                <AttendanceProvider>
+                  <UserClassPage />
+                </AttendanceProvider>
+              </SessionProvider>
+            </UserClassProvider>
+          }
+        />
+        {/* <Route path="programs" element={<ProgramsPage />} />
         <Route path="programs/:programId" element={<ProgramDetailPage />} /> */}
-                <Route
-                    path="sessions"
-                    element={
-                        <ClassProvider>
-                            <SessionProvider>
-                                <SessionsPage />
-                            </SessionProvider>
-                        </ClassProvider>
-                    }
-                />
-                <Route
-                    path="sessions/:sessionId"
-                    element={
-                        <ClassProvider>
-                            <SessionProvider>
-                                <ContentProvider>
-                                    <FileProvider>
-                                        <SessionDetailPage />
-                                    </FileProvider>
-                                </ContentProvider>
-                            </SessionProvider>
-                        </ClassProvider>
-                    }
-                />
-                {/* <Route
+        <Route
+          path="sessions"
+          element={
+            <ClassProvider>
+              <SessionProvider>
+                <SessionsPage />
+              </SessionProvider>
+            </ClassProvider>
+          }
+        />
+        <Route
+          path="sessions/:sessionId"
+          element={
+            <ClassProvider>
+              <SessionProvider>
+                <ContentProvider>
+                  <FileProvider>
+                    <SessionDetailPage />
+                  </FileProvider>
+                </ContentProvider>
+              </SessionProvider>
+            </ClassProvider>
+          }
+        />
+        {/* <Route
           path="attendance"
           element={
             <ClassProvider>
@@ -142,25 +142,25 @@ const AppRoutes: React.FC = () => {
             </ClassProvider>
           }
         /> */}
-                {/* <Route path="assignments" element={<AssignmentsPage />} />
+        {/* <Route path="assignments" element={<AssignmentsPage />} />
         <Route path="homework" element={<HomeworkPage />} />
         <Route path="quizzes" element={<QuizzesPage />} />
         <Route path="reviews" element={<ReviewsPage />} />
         <Route path="tuitions" element={<TuitionsPage />} /> */}
-            </Route>
-        </Routes>
-    );
+      </Route>
+    </Routes>
+  );
 };
 
 const App: React.FC = () => {
-    return (
-        <BrowserRouter>
-            <AuthProvider>
-                <AppRoutes />
-                <Toaster position="top-right" />
-            </AuthProvider>
-        </BrowserRouter>
-    );
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+        <Toaster position="top-right" />
+      </AuthProvider>
+    </BrowserRouter>
+  );
 };
 
 export default App;
