@@ -1,32 +1,18 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
-import { TaskResultPublicDTO, UpdateTaskResultDTO } from '@shared/src/types/taskResult.types';
+import { SessionTaskResultResponse } from "@shared/src/dto/getSessionTaskResults/getSessionTaskResultsResponse";
+import { UpdateTaskResultRequest } from "@shared/src/dto/updateTaskResult/updateTaskResultRequest";
 import { api } from '../../lib/axios';
 import { handleApiError } from '@/lib/handleApiError';
-
-const convertDate = (taskResult: TaskResultPublicDTO) => ({
-  ...taskResult,
-  user: {
-    ...taskResult.user,
-    createdAt: new Date(taskResult.user.createdAt),
-    updatedAt: new Date(taskResult.user.updatedAt),
-  },
-  content: {
-    ...taskResult.content,
-    createdAt: new Date(taskResult.content.createdAt),
-    updatedAt: new Date(taskResult.content.updatedAt),
-  }
-});
 
 /* ================================
    Context Type
 ================================ */
 
 interface TaskResultContextType {
-  taskResults: TaskResultPublicDTO[];
-  fetchSessionContentTaskResult: (sessionId: number, contentId: number) => Promise<void>;
-  fetchUserClassTaskResult: (userClassId: number) => Promise<void>;
-  updateTaskResult: (contentId: number, userId: number, data: UpdateTaskResultDTO) => Promise<void>;
-  ensureTaskResult: (sessionId: number, contentId: number) => Promise<void>
+  taskResults: SessionTaskResultResponse[];
+  fetchSessionContentTaskResult: (sessionId: string, contentId: string) => Promise<void>;
+  updateTaskResult: (sessionId: string, contentId: string, studentId: string, data: UpdateTaskResultRequest) => Promise<void>;
+  ensureTaskResult: (sessionId: string, contentId: string) => Promise<void>
 }
 
 
@@ -54,34 +40,21 @@ export const TaskResultProvider: React.FC<{ children: ReactNode }> = ({
   /* ======================
      State
   ====================== */
-  const [taskResults, setTaskResults] = useState<TaskResultPublicDTO[]>([]);
+  const [taskResults, setTaskResults] = useState<SessionTaskResultResponse[]>([]);
 
   /* ======================
      TaskResults API handlers
   ====================== */
 
-  const fetchSessionContentTaskResult = async (sessionId: number, contentId: number): Promise<void> => {
-    const res = await api.get<TaskResultPublicDTO[]>(`/sessions/${sessionId}/contents/${contentId}/task-result`);
-    setTaskResults(res.data.map(taskResult => convertDate(taskResult)));
+  const fetchSessionContentTaskResult = async (sessionId: string, contentId: string): Promise<void> => {
+    const res = await api.get<SessionTaskResultResponse[]>(`/sessions/${sessionId}/contents/${contentId}/task-results`);
+    setTaskResults(res.data);
   };
 
-  const fetchUserClassTaskResult = async (
-    userClassId: number
-  ): Promise<void> => {
-    try {
-      const res = await api.get<TaskResultPublicDTO[]>(`/user-classes/${userClassId}/taskResult`);
-      setTaskResults(res.data.map(taskResult => convertDate(taskResult)));
-    }
-    catch (error) {
-      handleApiError(error);
-      throw error;
-    }
-  };
-
-  const updateTaskResult = async (contentId: number, userId: number, data: UpdateTaskResultDTO): Promise<void> => {
+  const updateTaskResult = async (sessionId: string, contentId: string, studentId: string, data: UpdateTaskResultRequest): Promise<void> => {
     try {
       await api.put(
-        `/contents/${contentId}/users/${userId}/task-result`,
+        `/contents/${contentId}/students/${studentId}/task-result?sessionId=${sessionId}`,
         data
       );
     }
@@ -91,10 +64,10 @@ export const TaskResultProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const ensureTaskResult = async (sessionId: number, contentId: number): Promise<void> => {
+  const ensureTaskResult = async (sessionId: string, contentId: string): Promise<void> => {
     try {
-      await api.post<TaskResultPublicDTO[]>(
-        `/sessions/${sessionId}/contents/${contentId}/task-result/ensure`
+      await api.post<SessionTaskResultResponse[]>(
+        `/sessions/${sessionId}/contents/${contentId}/task-results/ensure`
       );
     }
     catch (error) {
@@ -110,7 +83,6 @@ export const TaskResultProvider: React.FC<{ children: ReactNode }> = ({
   const value: TaskResultContextType = {
     taskResults,
     fetchSessionContentTaskResult,
-    fetchUserClassTaskResult,
     updateTaskResult,
     ensureTaskResult,
   };

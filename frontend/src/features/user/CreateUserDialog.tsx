@@ -1,151 +1,193 @@
-import React, { useState } from "react"
-import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "../../ui/dialog"
-import { CreateUserDTO } from "@shared/src/types/user.types"
-import { useUser } from "./UserContext"
-import { UserStatus, UserRole } from "@shared/src/enums/user.enum"
-import { Label } from "../../ui/label"
-import { Input } from "../../ui/input"
-import { Button } from "../../ui/button"
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../../ui/select"
-import { UserRoleBadge, UserStatusBadge } from "./UserBadge"
-import { toast } from "sonner"
-import { toDatetimeLocal } from "../../lib/DateTime"
+import React, { useState } from "react";
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "../../ui/dialog";
+import { CreateUserRequest } from "@shared/src/dto/createUser/createUserRequest";
+import { useUser } from "./UserContext";
+import { UserStatus } from "@shared/src/enums/user.enum";
+import { Label } from "../../ui/label";
+import { Input } from "../../ui/input";
+import { Button } from "../../ui/button";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../../ui/select";
+import { UserStatusBadge } from "./UserBadge";
+import { toast } from "sonner";
+import { toDatetimeLocal } from "../../lib/DateTime";
 
-/* =======================
-   1. Hook: form logic
-   ======================= */
+function RequiredLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
+  return (
+    <Label htmlFor={htmlFor} className="gap-1">
+      {children}<span className="text-red-600" aria-hidden="true">*</span>
+    </Label>
+  );
+}
+
 function useCreateUserForm(onSuccess: () => void) {
   const { addUser } = useUser();
-  const [formData, setFormData] = useState<CreateUserDTO>({
-    name: '',
-    email: '',
-    password: '',
-    role: UserRole.USER,
+  const [formData, setFormData] = useState<CreateUserRequest>({
+    name: "",
+    email: "",
+    password: "",
     status: UserStatus.ACTIVE,
     phone: "",
     birthDate: null,
     studyPlace: "",
-    workPlace: ""
-  })
+    workPlace: "",
+  });
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordMismatch, setPasswordMismatch] = useState(false);
 
   const handleChange =
-    <K extends keyof CreateUserDTO>(key: K) =>
-      (value: CreateUserDTO[K]) => {
-        setFormData(prev => ({ ...prev, [key]: value }))
-      }
+    <K extends keyof CreateUserRequest>(key: K) =>
+      (value: CreateUserRequest[K]) => {
+        setFormData(prev => ({ ...prev, [key]: value }));
+        if (key === "password") setPasswordMismatch(false);
+      };
+
+  const handleConfirmPasswordChange = (value: string) => {
+    setConfirmPassword(value);
+    if (formData.password === value) setPasswordMismatch(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.password !== confirmPassword) {
+      setPasswordMismatch(true);
+      return;
+    }
     try {
-      await addUser(formData)
-
-      toast.success("Thêm người dùng thành công")
+      await addUser(formData);
+      toast.success("Thêm người dùng thành công");
       onSuccess();
     } catch (err) { }
-  }
+  };
 
   return {
     formData,
+    confirmPassword,
+    handleConfirmPasswordChange,
+    passwordMismatch,
     handleChange,
     handleSubmit,
-  }
+  };
 }
 
-/* =======================
-   2. Form: chỉ render
-   ======================= */
 function CreateUserForm({
   onSuccess,
-  onCancel
+  onCancel,
 }: {
-  onSuccess: () => void,
-  onCancel: () => void
+  onSuccess: () => void;
+  onCancel: () => void;
 }) {
-  const { formData, handleChange, handleSubmit } =
-    useCreateUserForm(onSuccess)
+  const {
+    formData,
+    confirmPassword,
+    handleConfirmPasswordChange,
+    passwordMismatch,
+    handleChange,
+    handleSubmit,
+  } = useCreateUserForm(onSuccess);
 
   return (
-    // <form onSubmit={handleSubmit}>
-    //   {/* toàn bộ Input / Select ở đây */}
-    // </form>
     <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2">
-          <Label htmlFor="name">Tên</Label>
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
+        <div className="space-y-2">
+          <RequiredLabel htmlFor="name">Họ và tên</RequiredLabel>
           <Input
             id="name"
+            placeholder="Nhập họ và tên..."
             value={formData.name}
             onChange={e => handleChange("name")(e.target.value)}
-            className="col-span-2"
             autoComplete="off"
+            required
           />
         </div>
-        <div className="col-span-2">
-          <Label htmlFor="email">Email</Label>
+        <div className="space-y-2">
+          <RequiredLabel htmlFor="email">Email</RequiredLabel>
           <Input
             id="email"
+            type="email"
+            placeholder="example@lms.local"
             value={formData.email}
             onChange={e => handleChange("email")(e.target.value)}
-            className="col-span-2"
             autoComplete="off"
+            required
           />
         </div>
-        <div className="col-span-2">
-          <Label htmlFor="phone">Số điện thoại</Label>
+        <div className="space-y-2">
+          <RequiredLabel htmlFor="phone">Số điện thoại</RequiredLabel>
           <Input
             id="phone"
+            placeholder="Nhập số điện thoại (09xx xxx xxx)..."
             value={formData.phone}
             onChange={e => handleChange("phone")(e.target.value)}
-            className="col-span-2"
             autoComplete="off"
+            required
           />
         </div>
-        <div className="col-span-2">
-          <Label htmlFor="password">Mật khẩu *</Label>
-          <Input
-            id="password"
-            type="password"
-            value={formData.password}
-            onChange={(e) => handleChange("password")(e.target.value)}
-            required={true}
-          />
-        </div>
-        <div className="col-span-2">
+        <div className="space-y-2">
           <Label htmlFor="birthDate">Ngày sinh</Label>
           <Input
             id="birthDate"
             type="date"
             value={toDatetimeLocal(formData.birthDate)}
             onChange={e => handleChange("birthDate")(e.target.value ? new Date(e.target.value) : null)}
-            className="col-span-2"
           />
         </div>
-        <div className="col-span-2">
-          <Label htmlFor="studyPlace">Nơi học</Label>
+        <div className="space-y-2">
+          <RequiredLabel htmlFor="password">Mật khẩu</RequiredLabel>
+          <Input
+            id="password"
+            type="password"
+            placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)..."
+            value={formData.password}
+            onChange={e => handleChange("password")(e.target.value)}
+            autoComplete="new-password"
+            minLength={6}
+            required
+          />
+          <p className="text-xs text-muted-foreground">Tối thiểu 6 ký tự</p>
+        </div>
+        <div className="space-y-2">
+          <RequiredLabel htmlFor="confirmPassword">Nhập lại mật khẩu</RequiredLabel>
+          <Input
+            id="confirmPassword"
+            type="password"
+            placeholder="Nhập lại mật khẩu..."
+            value={confirmPassword}
+            onChange={e => handleConfirmPasswordChange(e.target.value)}
+            autoComplete="new-password"
+            minLength={6}
+            aria-invalid={passwordMismatch}
+            required
+          />
+          {passwordMismatch && (
+            <p className="text-xs text-red-600" role="alert">Mật khẩu nhập lại không khớp.</p>
+          )}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="studyPlace">Nơi học tập</Label>
           <Input
             id="studyPlace"
+            placeholder="Trường, lớp, khoa..."
             value={formData.studyPlace}
             onChange={e => handleChange("studyPlace")(e.target.value)}
-            className="col-span-2"
           />
         </div>
-        <div className="col-span-2">
+        <div className="space-y-2">
           <Label htmlFor="workPlace">Nơi làm việc</Label>
           <Input
             id="workPlace"
+            placeholder="Cơ quan, bộ môn, công ty..."
             value={formData.workPlace}
             onChange={e => handleChange("workPlace")(e.target.value)}
-            className="col-span-2"
           />
         </div>
-        <div className="col-span-2">
-          <Label htmlFor="status">Trạng thái</Label>
+        <div className="space-y-2 sm:col-span-2 sm:w-1/2">
+          <RequiredLabel htmlFor="status">Trạng thái</RequiredLabel>
           <Select
             name="status"
             value={formData.status}
             onValueChange={(value: UserStatus) => handleChange("status")(value)}
           >
-            <SelectTrigger className="w-full" id="status">
+            <SelectTrigger className="w-full bg-white" id="status">
               <SelectValue placeholder="Chọn trạng thái">
                 <UserStatusBadge status={formData.status} />
               </SelectValue>
@@ -159,66 +201,42 @@ function CreateUserForm({
             </SelectContent>
           </Select>
         </div>
-        <div className="col-span-2">
-          <Label htmlFor="role">Vai trò</Label>
-          <Select
-            name="role"
-            value={formData.role}
-            onValueChange={(value: UserRole) => handleChange("role")(value)}
-          >
-            <SelectTrigger className="w-full" id="role">
-              <SelectValue placeholder="Chọn vai trò">
-                <UserRoleBadge role={formData.role} />
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {Object.values(UserRole).map(role => (
-                <SelectItem key={role} value={role}>
-                  <UserRoleBadge role={role} />
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
       </div>
-      <DialogFooter>
+      <DialogFooter className="border-t px-6 py-4">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy bỏ
         </Button>
-        <Button type="submit">Thêm</Button>
+        <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">
+          Thêm người dùng
+        </Button>
       </DialogFooter>
     </form>
-
-  )
+  );
 }
 
-/* =======================
-   3. Dialog: export
-   ======================= */
 export function CreateUserDialog({
   open,
   onOpenChange,
-  onSuccess
+  onSuccess,
 }: {
-  open: boolean,
-  onOpenChange: (open: boolean) => void,
-  onSuccess: () => void
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className="gap-0 p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b p-6">
           <DialogTitle>Thêm người dùng mới</DialogTitle>
           <DialogDescription>
             Điền thông tin để thêm người dùng mới vào hệ thống.
           </DialogDescription>
         </DialogHeader>
-
         <CreateUserForm
           onSuccess={onSuccess}
           onCancel={() => onOpenChange(false)}
         />
       </DialogContent>
     </Dialog>
-  )
+  );
 }

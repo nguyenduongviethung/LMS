@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "../../ui/dialog"
-import { CreateContentDTO } from "@shared/src/types/content.types"
+import { CreateContentRequest } from "@shared/src/dto/createContent/createContentRequest";
 import { useContent } from "./ContentContext"
 import { Label } from "../../ui/label"
 import { Input } from "../../ui/input"
@@ -12,28 +12,28 @@ import { ContentFileRole } from "@shared/src/enums/contentFile.enum"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../../ui/select"
 import { ContentTypeBadge } from "./ContentBadge"
 import { toDatetimeLocal } from "../../lib/DateTime"
-import { SessionPublicDTO } from "@shared/src/types/session.types"
-import { WithPermission } from "@shared/src/types/permission.types"
+import { SessionResponse } from "@shared/src/dto/getSession/getSessionResponse";
+import { WithData } from "../../lib/entityTypes"
 import { useFile } from "../file/FileContext"
 
 /* =======================
    1. Hook: form logic
    ======================= */
-function useCreateContentForm(session: SessionPublicDTO, onSuccess: () => void) {
+function useCreateContentForm(session: SessionResponse, onSuccess: () => void) {
   const { addContent, attachContent } = useContent();
   const { addFile, addLink, openFile } = useFile();
-  const [formData, setFormData] = useState<CreateContentDTO>({
+  const [formData, setFormData] = useState<CreateContentRequest>({
     name: '',
     description: '',
     deadline: null,
-    cutoffScore: null,
+    requiredScore: null,
     type: ContentType.LECTURE_MATERIAL,
     contentFiles: []
   })
 
   const handleChange =
-    <K extends keyof CreateContentDTO>(key: K) =>
-      (value: CreateContentDTO[K]) => {
+    <K extends keyof CreateContentRequest>(key: K) =>
+      (value: CreateContentRequest[K]) => {
         setFormData(prev => ({ ...prev, [key]: value }))
       }
 
@@ -66,10 +66,10 @@ function useCreateContentForm(session: SessionPublicDTO, onSuccess: () => void) 
     }));
   };
 
-  const handleRemoveFile = async (fileId: number) => {
+  const handleRemoveFile = async (fileId: string) => {
     setFormData(prev => ({
       ...prev,
-      files: formData.contentFiles.filter(contentFile => contentFile.file.fileId != fileId)
+      contentFiles: prev.contentFiles.filter(contentFile => contentFile.file.fileId !== fileId)
     }));
   };
 
@@ -106,16 +106,16 @@ function CreateContentForm({
 }: {
   onSuccess: () => void,
   onCancel: () => void,
-  session: SessionPublicDTO
+  session: SessionResponse
 }) {
   const { formData, handleChange, handleUploadFile, handleAddLink, handleRemoveFile, handleOpenFile, handleSubmit } =
     useCreateContentForm(session, onSuccess)
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-      <div className="flex-1 min-h-0 overflow-y-auto pr-2">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="col-span-2">
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
+          <div className="col-span-2 space-y-2">
             <Label htmlFor="name">Tiêu đề</Label>
             <Input
               id="name"
@@ -125,7 +125,7 @@ function CreateContentForm({
               autoComplete="off"
             />
           </div>
-          <div className="col-span-2">
+          <div className="col-span-2 space-y-2">
             <Label htmlFor="content-description">Mô tả nội dung</Label>
             <Input
               id="content-description"
@@ -135,7 +135,7 @@ function CreateContentForm({
               autoComplete="off"
             />
           </div>
-          <div className="col-span-2">
+          <div className="col-span-2 space-y-2">
             <Label htmlFor="type">Loại nội dung</Label>
             <Select
               name="type"
@@ -156,7 +156,7 @@ function CreateContentForm({
               </SelectContent>
             </Select>
           </div>
-          {formData.type != ContentType.LECTURE_MATERIAL && <div className="col-span-2">
+          {formData.type != ContentType.LECTURE_MATERIAL && <div className="col-span-2 space-y-2">
             <Label htmlFor="deadline">Hạn nộp</Label>
             <Input
               id="deadline"
@@ -166,51 +166,51 @@ function CreateContentForm({
               className="col-span-2"
             />
           </div>}
-          {formData.type != ContentType.LECTURE_MATERIAL && <div className="col-span-2">
-            <Label htmlFor="cutoffScore">Điểm chuẩn</Label>
+          {formData.type != ContentType.LECTURE_MATERIAL && <div className="col-span-2 space-y-2">
+            <Label htmlFor="requiredScore">Điểm yêu cầu</Label>
             <Input
-              id="cutoffScore"
-              value={formData.cutoffScore?.toString() ?? ""}
-              onChange={e => handleChange("cutoffScore")(e.target.value ? Number(e.target.value) ?? null : null)}
+              id="requiredScore"
+              value={formData.requiredScore?.toString() ?? ""}
+              onChange={e => handleChange("requiredScore")(e.target.value ? Number(e.target.value) ?? null : null)}
               className="col-span-2"
             />
           </div>}
-          <div className="col-span-2">
+          <div className="col-span-2 space-y-2">
             <FileUploadManager
-              label="📚 File bài học"
-              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.LESSON_FILE).map(contentFile => contentFile.file)}
-              placeholder="Tên file bài học (VD: Slide bài giảng.pdf)"
-              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.LESSON_FILE)}
-              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.LESSON_FILE)}
+              label="📚 Bài học"
+              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.LESSON).map(contentFile => contentFile.file)}
+              placeholder="Tên tài liệu bài học"
+              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.LESSON)}
+              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.LESSON)}
               onOpenFile={handleOpenFile}
-              onRemoveFile={async (fileId: number) => handleRemoveFile(fileId)}
+              onRemoveFile={async (fileId: string) => handleRemoveFile(fileId)}
             />
           </div>
-          <div className="col-span-2">
+          <div className="col-span-2 space-y-2">
             <FileUploadManager
-              label="✅ File bài chữa"
-              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.CORRECTION_FILE).map(contentFile => contentFile.file)}
-              placeholder="Tên file bài chữa (VD: Đáp án bài tập.pdf)"
-              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.CORRECTION_FILE)}
-              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.CORRECTION_FILE)}
+              label="✅ Bài chữa"
+              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.CORRECTION).map(contentFile => contentFile.file)}
+              placeholder="Tên tài liệu bài chữa"
+              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.CORRECTION)}
+              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.CORRECTION)}
               onOpenFile={handleOpenFile}
-              onRemoveFile={async (fileId: number) => handleRemoveFile(fileId)}
+              onRemoveFile={async (fileId: string) => handleRemoveFile(fileId)}
             />
           </div>
-          <div className="col-span-2">
+          <div className="col-span-2 space-y-2">
             <FileUploadManager
-              label="🔗 Link nộp bài"
-              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.SUBMISSION_LINK).map(contentFile => contentFile.file)}
-              placeholder="Link Google Form, Google Drive, hoặc nền tảng nộp bài khác"
-              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.SUBMISSION_LINK)}
-              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.SUBMISSION_LINK)}
+              label="🔗 Nộp bài"
+              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.SUBMISSION).map(contentFile => contentFile.file)}
+              placeholder="Tên tài nguyên nộp bài"
+              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.SUBMISSION)}
+              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.SUBMISSION)}
               onOpenFile={handleOpenFile}
-              onRemoveFile={async (fileId: number) => handleRemoveFile(fileId)}
+              onRemoveFile={async (fileId: string) => handleRemoveFile(fileId)}
             />
           </div>
         </div>
       </div>
-      <DialogFooter>
+      <DialogFooter className="border-t px-6 py-4">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy bỏ
         </Button>
@@ -233,12 +233,12 @@ export function CreateContentDialog({
   open: boolean,
   onOpenChange: (open: boolean) => void,
   onSuccess: () => void,
-  session: WithPermission<SessionPublicDTO>
+  session: WithData<SessionResponse>
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] flex flex-col overflow-hidden">
-        <DialogHeader>
+      <DialogContent className="max-h-[90vh] gap-0 p-0 flex flex-col overflow-hidden sm:max-w-2xl">
+        <DialogHeader className="border-b p-6">
           <DialogTitle>Thêm nội dung mới</DialogTitle>
           <DialogDescription>
             Điền thông tin để thêm nội dung mới vào hệ thống.

@@ -3,11 +3,14 @@ import { userSelect } from "../../user/repository/user.select";
 import { contentPublicSelect } from "../../content/repository/content.select";
 
 export const taskResultPublicSelect = Prisma.validator<Prisma.TaskResultSelect>()({
-  user: {
-    select: userSelect
-  },
-  content: {
-    select: contentPublicSelect
+  userClassId: true,
+  sessionId: true,
+  contentId: true,
+  userClass: {
+    select: {
+      userClassId: true,
+      user: { select: userSelect }
+    }
   },
   score: true,
   status: true,

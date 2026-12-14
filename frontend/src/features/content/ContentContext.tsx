@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
-import { ContentPublicDTO, CreateContentDTO, UpdateContentDTO } from '@shared/src/types/content.types';
-import { WithPermission } from '@shared/src/types/permission.types';
+import { ContentResponse } from "@shared/src/dto/getContent/getContentResponse";
+import { CreateContentRequest } from "@shared/src/dto/createContent/createContentRequest";
+import { UpdateContentRequest } from "@shared/src/dto/updateContent/updateContentRequest";
+import { asWithData, unwrapData, WithData } from '../../lib/entityTypes';
 import { api } from '../../lib/axios';
 import { handleApiError } from '@/lib/handleApiError';
 
@@ -10,13 +12,14 @@ import { handleApiError } from '@/lib/handleApiError';
 
 interface ContentContextType {
   /* ===== Contents ===== */
-  contents: WithPermission<ContentPublicDTO>[];
+  contents: WithData<ContentResponse>[];
 
-  fetchContents: (sessionId: number) => Promise<void>;
-  addContent: (content: CreateContentDTO) => Promise<ContentPublicDTO>;
-  updateContent: (contentId: number, content: UpdateContentDTO) => Promise<void>;
-  attachContent: (sessionId: number, contentId: number) => Promise<void>;
-  detachContent: (sessionId: number, contentId: number) => Promise<void>;
+  fetchContents: (sessionId: string) => Promise<void>;
+  addContent: (content: CreateContentRequest) => Promise<ContentResponse>;
+  updateContent: (contentId: string, content: UpdateContentRequest) => Promise<void>;
+  attachContent: (sessionId: string, contentId: string) => Promise<void>;
+  detachContent: (sessionId: string, contentId: string) => Promise<void>;
+  reorderContents: (sessionId: string, contentIds: string[]) => Promise<void>;
 }
 
 const ContentContext = createContext<ContentContextType | undefined>(undefined);
@@ -33,15 +36,12 @@ export const useContent = (): ContentContextType => {
   return ctx;
 };
 
-const convertContentDates = (content: WithPermission<ContentPublicDTO>): WithPermission<ContentPublicDTO> => ({
+const convertContentDates = (content: ContentResponse): ContentResponse => ({
   ...content,
-  data: {
-    ...content.data,
-    createdAt: new Date(content.data.createdAt),
-    updatedAt: new Date(content.data.updatedAt),
-    deadline: content.data.deadline ? new Date(content.data.deadline) : null,
-  }
-});;
+  createdAt: new Date(content.createdAt),
+  updatedAt: new Date(content.updatedAt),
+  deadline: content.deadline ? new Date(content.deadline) : null,
+});
 
 /* ================================
    Provider
@@ -52,16 +52,16 @@ export const ContentProvider: React.FC<{ children: ReactNode }> = ({ children })
      State
   ====================== */
 
-  const [contents, setContents] = useState<WithPermission<ContentPublicDTO>[]>([]);
+  const [contents, setContents] = useState<WithData<ContentResponse>[]>([]);
 
   /* ======================
      Contents API handlers
   ====================== */
 
-  const fetchContents = async (sessionId: number) => {
+  const fetchContents = async (sessionId: string) => {
     try {
-      const res = await api.get<WithPermission<ContentPublicDTO>[]>(`/sessions/${sessionId}/contents`);
-      setContents(res.data.map(content => convertContentDates(content)));
+      const res = await api.get<Array<ContentResponse | WithData<ContentResponse>>>(`/sessions/${sessionId}/contents`);
+      setContents(res.data.map(content => asWithData(convertContentDates(unwrapData(content)))));
     }
     catch (error) {
       handleApiError(error);
@@ -69,9 +69,9 @@ export const ContentProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   };
 
-  const addContent = async (content: CreateContentDTO) => {
+  const addContent = async (content: CreateContentRequest) => {
     try {
-      const res = await api.post<ContentPublicDTO>('/contents', content);
+      const res = await api.post<ContentResponse>('/contents', content);
       return {
         ...res.data,
         createdAt: new Date(res.data.createdAt),
@@ -85,7 +85,7 @@ export const ContentProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   };
 
-  const updateContent = async (contentId: number, contentData: UpdateContentDTO) => {
+  const updateContent = async (contentId: string, contentData: UpdateContentRequest) => {
     try {
       await api.put(`/contents/${contentId}`, contentData);
     }
@@ -95,7 +95,7 @@ export const ContentProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   };
 
-  const attachContent = async (sessionId: number, contentId: number) => {
+  const attachContent = async (sessionId: string, contentId: string) => {
     try {
       await api.post(`/session-contents/`, {
         sessionId,
@@ -108,11 +108,21 @@ export const ContentProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   };
 
-  const detachContent = async (sessionId: number, contentId: number) => {
+  const detachContent = async (sessionId: string, contentId: string) => {
     try {
       await api.delete(`/session-contents/${sessionId}/${contentId}`);
     }
     catch (error) {
+      handleApiError(error);
+      throw error;
+    }
+  };
+
+  const reorderContents = async (sessionId: string, contentIds: string[]) => {
+    try {
+      await api.put(`/session-contents/${sessionId}/order`, { contentIds });
+      await fetchContents(sessionId);
+    } catch (error) {
       handleApiError(error);
       throw error;
     }
@@ -130,6 +140,7 @@ export const ContentProvider: React.FC<{ children: ReactNode }> = ({ children })
     updateContent,
     attachContent,
     detachContent,
+    reorderContents,
   };
 
   return (

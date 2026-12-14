@@ -4,16 +4,21 @@ import React, {
   useState,
   ReactNode,
 } from 'react';
-import { AttendancePublicDTO, UpdateAttendanceDTO } from '@shared/src/types/attendance.types';
+import { AttendanceResponse } from "@shared/src/dto/getAttendance/getAttendanceResponse";
+import { UpdateAttendanceRequest } from "@shared/src/dto/updateAttendance/updateAttendanceRequest";
 import { api } from '../../lib/axios';
+import { apiPaths } from '../../lib/apiPaths';
 import { handleApiError } from '@/lib/handleApiError';
 
-const convertDates = (attendance: AttendancePublicDTO): AttendancePublicDTO => ({
+const convertDates = (attendance: AttendanceResponse): AttendanceResponse => ({
   ...attendance,
-  user: {
-    ...attendance.user,
-    createdAt: new Date(attendance.user.createdAt),
-    updatedAt: new Date(attendance.user.updatedAt),
+  userClass: {
+    ...attendance.userClass,
+    user: {
+      ...attendance.userClass.user,
+      ...(attendance.userClass.user.createdAt ? { createdAt: new Date(attendance.userClass.user.createdAt) } : {}),
+      ...(attendance.userClass.user.updatedAt ? { updatedAt: new Date(attendance.userClass.user.updatedAt) } : {}),
+    },
   },
   session: {
     ...attendance.session,
@@ -28,11 +33,10 @@ const convertDates = (attendance: AttendancePublicDTO): AttendancePublicDTO => (
 ================================ */
 
 interface AttendanceContextType {
-  attendances: AttendancePublicDTO[];
-  fetchSessionAttendance: (sessionId: number) => Promise<void>;
-  fetchUserClassAttendance: (userClassId: number) => Promise<void>;
-  updateAttendance: (sessionId: number, userId: number, data: UpdateAttendanceDTO) => Promise<void>;
-  ensureAttendance: (sessionId: number) => Promise<void>
+  attendances: AttendanceResponse[];
+  fetchSessionAttendance: (sessionId: string) => Promise<void>;
+  updateAttendance: (sessionId: string, userClassId: string, data: UpdateAttendanceRequest) => Promise<void>;
+  ensureAttendance: (sessionId: string) => Promise<void>
 }
 
 
@@ -60,17 +64,17 @@ export const AttendanceProvider: React.FC<{ children: ReactNode }> = ({
   /* ======================
      State
   ====================== */
-  const [attendances, setAttendances] = useState<AttendancePublicDTO[]>([]);
+  const [attendances, setAttendances] = useState<AttendanceResponse[]>([]);
 
   /* ======================
      Attendances API handlers
   ====================== */
 
   const fetchSessionAttendance = async (
-    sessionId: number
+    sessionId: string
   ): Promise<void> => {
     try {
-      const res = await api.get<AttendancePublicDTO[]>(`/sessions/${sessionId}/attendance`);
+      const res = await api.get<AttendanceResponse[]>(apiPaths.attendance.session(sessionId));
       setAttendances(res.data.map(attendance => convertDates(attendance)));
     }
     catch (error) {
@@ -79,20 +83,9 @@ export const AttendanceProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const fetchUserClassAttendance = async (userClassId: number): Promise<void> => {
+  const updateAttendance = async (sessionId: string, userClassId: string, data: UpdateAttendanceRequest): Promise<void> => {
     try {
-      const res = await api.get<AttendancePublicDTO[]>(`/user-classes/${userClassId}/attendance`);
-      setAttendances(res.data.map(attendance => convertDates(attendance)));
-    }
-    catch (error) {
-      handleApiError(error);
-      throw error;
-    }
-  }
-
-  const updateAttendance = async (sessionId: number, userId: number, data: UpdateAttendanceDTO): Promise<void> => {
-    try {
-      await api.put(`/sessions/${sessionId}/users/${userId}/attendance`, data);
+      await api.put(`/sessions/${sessionId}/attendance/${userClassId}`, data);
     }
     catch (error) {
       handleApiError(error);
@@ -100,7 +93,7 @@ export const AttendanceProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const ensureAttendance = async (sessionId: number): Promise<void> => {
+  const ensureAttendance = async (sessionId: string): Promise<void> => {
     try {
       await api.post(`/sessions/${sessionId}/attendance/ensure`);
     }
@@ -117,7 +110,6 @@ export const AttendanceProvider: React.FC<{ children: ReactNode }> = ({
   const value: AttendanceContextType = {
     attendances,
     fetchSessionAttendance,
-    fetchUserClassAttendance,
     updateAttendance,
     ensureAttendance,
   };

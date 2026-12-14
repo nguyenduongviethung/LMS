@@ -1,9 +1,10 @@
-import { UserClassPublicDTO } from "@shared/src/types/userClass.types";
+import { UserClassPublicDTO } from "./types";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogCancel, AlertDialogAction } from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
 import { useUserClass } from "./UserClassContext";
 import { toast } from "sonner";
-import { WithPermission } from "@shared/src/types/permission.types";
+import { WithData } from "../../lib/entityTypes";
+import { formatDate } from "../../lib/DateTime";
 
 export function DeleteUserClassDialog({
   userClass,
@@ -11,7 +12,7 @@ export function DeleteUserClassDialog({
   onOpenChange,
   onSuccess
 }: {
-  userClass: WithPermission<UserClassPublicDTO>
+  userClass: WithData<UserClassPublicDTO>
   open: boolean,
   onOpenChange: (open: boolean) => void,
   onSuccess: () => void;
@@ -19,7 +20,7 @@ export function DeleteUserClassDialog({
   const { deleteUserClass } = useUserClass();
   const handleSubmit = async () => {
     try {
-      deleteUserClass(userClass.data.userClassId);
+      await deleteUserClass(userClass.data.userClassId);
       toast.success("Xóa người dùng khỏi lớp học thành công")
       onSuccess();
     }
@@ -50,15 +51,15 @@ export function DeleteUserClassDialog({
                     Mô tả: {userClass.data.class.description}
                   </div>}
                   <div className="text-sm text-muted-foreground">
-                    Ngày tạo: {userClass.data.class.createdAt.toLocaleDateString('vi-VN')}
+                    Ngày tạo: {formatDate(userClass.data.class.createdAt)}
                   </div>
                   <div className="text-sm text-muted-foreground">
-                    Cập nhật lần cuối: {userClass.data.class.updatedAt.toLocaleDateString('vi-VN')}
+                    Cập nhật lần cuối: {formatDate(userClass.data.class.updatedAt)}
                   </div>
                 </div>
                 <div className="flex-1">
                   <div className="text-sm text-muted-foreground">
-                    Ngày vào học: {userClass.data.enrolledAt.toLocaleDateString('vi-VN')}
+                    Ngày vào học: {formatDate(userClass.data.enrolledAt)}
                   </div>
                 </div>
               </div>

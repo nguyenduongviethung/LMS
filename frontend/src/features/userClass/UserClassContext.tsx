@@ -5,9 +5,9 @@ import React, {
   ReactNode,
 } from 'react';
 import { api } from '../../lib/axios';
-import { CreateUserClassDTO, UpdateUserClassDTO, UserClassPublicDTO } from '@shared/src/types/userClass.types';
-import { WithPermission } from '@shared/src/types/permission.types';
-import { UserClassRole } from '@shared/src/enums/userClass.enum';
+import { CreateUserClassDTO, UpdateUserClassDTO, UserClassPublicDTO } from './types';
+import { asWithData, WithData } from '../../lib/entityTypes';
+import { UserClassResponse } from '@shared/src/dto/getUserClass/getUserClassResponse';
 import { handleApiError } from '@/lib/handleApiError';
 
 /* ================================
@@ -15,18 +15,12 @@ import { handleApiError } from '@/lib/handleApiError';
 ================================ */
 
 interface UserClassContextType {
-  userClasses: WithPermission<UserClassPublicDTO>[];
-  currentUserClass: WithPermission<UserClassPublicDTO> | null;
+  userClasses: WithData<UserClassPublicDTO>[];
 
-  fetchUserClasses: ({ userId, classId, roles }: {
-    userId?: number,
-    classId?: number,
-    roles?: UserClassRole[]
-  }) => Promise<void>;
-  fetchUserClass: (userClassId: number) => Promise<void>;
+  fetchUserClasses: (userId: string) => Promise<void>;
   createUserClass: (userClassData: CreateUserClassDTO) => Promise<void>;
-  updateUserClass: (userClassId: number, userClassData: UpdateUserClassDTO) => Promise<void>;
-  deleteUserClass: (userClassId: number) => void
+  updateUserClass: (userClassId: string | number, userClassData: UpdateUserClassDTO) => Promise<void>;
+  deleteUserClass: (userClassId: string | number) => Promise<void>
 }
 
 
@@ -44,24 +38,21 @@ export const useUserClass = (): UserClassContextType => {
   return ctx;
 };
 
-const convertUserClassDates = (userClass: WithPermission<UserClassPublicDTO>): WithPermission<UserClassPublicDTO> => ({
-  ...userClass,
-  data: {
-    ...userClass.data,
+const convertUserClassDates = (userClass: UserClassResponse): UserClassPublicDTO => ({
+    ...userClass,
     user: {
-      ...userClass.data.user,
-      createdAt: new Date(userClass.data.user.createdAt),
-      updatedAt: new Date(userClass.data.user.updatedAt),
-      deletedAt: userClass.data.user.deletedAt ? new Date(userClass.data.user.deletedAt) : null,
+      ...userClass.user,
+      createdAt: new Date(userClass.user.createdAt),
+      updatedAt: new Date(userClass.user.updatedAt),
+      deletedAt: userClass.user.deletedAt ? new Date(userClass.user.deletedAt) : null,
     },
     class: {
-      ...userClass.data.class,
-      createdAt: new Date(userClass.data.class.createdAt),
-      updatedAt: new Date(userClass.data.class.updatedAt)
+      ...userClass.class,
+      createdAt: new Date(userClass.class.createdAt),
+      updatedAt: new Date(userClass.class.updatedAt),
     },
-    enrolledAt: new Date(userClass.data.enrolledAt)
-  }
-});;
+    enrolledAt: new Date(userClass.enrolledAt)
+  });
 
 /* ================================
    Provider
@@ -73,47 +64,18 @@ export const UserClassProvider: React.FC<{ children: ReactNode }> = ({
   /* ======================
      State
   ====================== */
-  const [userClasses, setUserClasses] = useState<WithPermission<UserClassPublicDTO>[]>([]);
-  const [currentUserClass, setCurrentUserClass] = useState<WithPermission<UserClassPublicDTO> | null>(null);
+  const [userClasses, setUserClasses] = useState<WithData<UserClassPublicDTO>[]>([]);
 
   /* ======================
      UserClasses API handlers
   ====================== */
-  const fetchUserClasses = async ({ userId, classId, roles }: {
-    userId?: number,
-    classId?: number,
-    roles?: UserClassRole[]
-  }) => {
+  const fetchUserClasses = async (userId: string) => {
     try {
-      let resData: WithPermission<UserClassPublicDTO>[];
-      if (classId) resData = await api.get<WithPermission<UserClassPublicDTO>[]>(
-        `/classes/${classId}/users`,
-        {
-          params: roles && roles.length > 0
-            ? { roles: roles.join(",") }
-            : undefined,
-        }
-      ).then(res => res.data);
-      else resData = await api.get<WithPermission<UserClassPublicDTO>[]>(
+      const { data: resData } = await api.get<UserClassResponse[]>(
         `/users/${userId}/classes`,
-        {
-          params: roles && roles.length > 0
-            ? { roles: roles.join(",") }
-            : undefined,
-        }
-      ).then(res => res.data);
+      );
 
-      setUserClasses(resData.map(userClass => convertUserClassDates(userClass)));
-    } catch (error) {
-      handleApiError(error);
-      throw error;
-    }
-  };
-
-  const fetchUserClass = async (userClassId: number) => {
-    try {
-      const res = await api.get<WithPermission<UserClassPublicDTO> | null>(`/user-classes/${userClassId}`);
-      setCurrentUserClass(res.data ? convertUserClassDates(res.data) : null);
+      setUserClasses(resData.map(membership => asWithData(convertUserClassDates(membership))));
     } catch (error) {
       handleApiError(error);
       throw error;
@@ -130,7 +92,7 @@ export const UserClassProvider: React.FC<{ children: ReactNode }> = ({
     }
   }
 
-  const updateUserClass = async (userClassId: number, userClassData: UpdateUserClassDTO): Promise<void> => {
+  const updateUserClass = async (userClassId: string | number, userClassData: UpdateUserClassDTO): Promise<void> => {
     try {
       await api.put(`/user-classes/${userClassId}`, userClassData);
     }
@@ -140,7 +102,7 @@ export const UserClassProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const deleteUserClass = async (userClassId: number): Promise<void> => {
+  const deleteUserClass = async (userClassId: string | number): Promise<void> => {
     try {
       await api.delete(`/user-classes/${userClassId}`);
     }
@@ -156,9 +118,7 @@ export const UserClassProvider: React.FC<{ children: ReactNode }> = ({
 
   const value: UserClassContextType = {
     userClasses,
-    currentUserClass,
     fetchUserClasses,
-    fetchUserClass,
     createUserClass,
     updateUserClass,
     deleteUserClass

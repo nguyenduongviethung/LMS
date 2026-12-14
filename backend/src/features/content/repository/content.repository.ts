@@ -1,18 +1,19 @@
-import { Prisma } from "@prisma/client";
 import { prisma } from "../../../database/client";
 import { contentPublicSelect } from "./content.select";
-import { CreateContentDTO, ContentPublicDTO, UpdateContentDTO } from "@shared/src/types/content.types";
+import { CreateContentRequest } from "@shared/src/dto/createContent/createContentRequest";
+import { ContentResponse } from "@shared/src/dto/getContent/getContentResponse";
+import { UpdateContentRequest } from "@shared/src/dto/updateContent/updateContentRequest";
 import { NotFoundError } from "@/common/errors/NotFoundError";
 
 export const ContentRepository = {
-  async findByIds(contentIds: number[]): Promise<ContentPublicDTO[]> {
+  async findByIds(contentIds: string[]): Promise<ContentResponse[]> {
     return prisma.content.findMany({
       where: { contentId: { in: contentIds } },
       select: contentPublicSelect
     })
   },
 
-  async findBySessionId(sessionId: number): Promise<ContentPublicDTO[]> {
+  async findBySessionId(sessionId: string): Promise<ContentResponse[]> {
     // 1. Lấy session + templateSessionId
     const session = await prisma.session.findUnique({
       where: { sessionId },
@@ -23,36 +24,32 @@ export const ContentRepository = {
       throw new NotFoundError("SESSION.NOT_FOUND");
     }
 
-    // 2. Điều kiện content gắn trực tiếp với session
-    const orConditions: Prisma.ContentWhereInput[] = [
-      {
-        sessionContents: {
-          some: { sessionId },
-        },
-      },
-    ];
+    const directSessionContents = await prisma.sessionContent.findMany({
+      where: { sessionId },
+      orderBy: [{ order: "asc" }, { contentId: "asc" }],
+      select: { contentId: true, order: true, content: { select: contentPublicSelect } },
+    });
+    const directContents = directSessionContents.map(({ content, order }) => ({
+      ...content,
+      sessionOrder: order,
+    }));
+    if (!session.templateSessionId) return directContents;
 
-    // 3. Nếu có templateSessionId thì thêm điều kiện content từ template
-    if (session.templateSessionId) {
-      orConditions.push({
-        templateSessionContents: {
-          some: {
-            templateSessionId: session.templateSessionId,
-          },
-        },
-      });
-    }
-
-    // 4. Query content
-    return prisma.content.findMany({
+    const templateContents = await prisma.content.findMany({
       where: {
-        OR: orConditions,
+        deletedAt: null,
+        templateSessionContents: {
+          some: { templateSessionId: session.templateSessionId },
+        },
+        contentId: { notIn: directContents.map(({ contentId }) => contentId) },
       },
       select: contentPublicSelect,
+      orderBy: [{ name: "asc" }, { contentId: "asc" }],
     });
+    return [...directContents, ...templateContents.map(content => ({ ...content, sessionOrder: null }))];
   },
 
-  async findByFileId(fileId: number): Promise<ContentPublicDTO[]> {
+  async findByFileId(fileId: string): Promise<ContentResponse[]> {
     return prisma.content.findMany({
       where: {
         contentFiles: {
@@ -65,7 +62,7 @@ export const ContentRepository = {
     });
   },
 
-  async createContent(data: CreateContentDTO): Promise<ContentPublicDTO> {
+  async createContent(data: CreateContentRequest): Promise<ContentResponse> {
     const { contentFiles, deadline, ...contentData } = data;
     const content = await prisma.content.create({
       data: contentData,
@@ -74,7 +71,7 @@ export const ContentRepository = {
     return content;
   },
 
-  async updateContent(contentId: number, data: UpdateContentDTO): Promise<ContentPublicDTO> {
+  async updateContent(contentId: string, data: UpdateContentRequest): Promise<ContentResponse> {
     const { contentFiles, ...contentData } = data;
     return prisma.content.update({
       where: { contentId },
@@ -84,7 +81,7 @@ export const ContentRepository = {
 
   },
 
-  async deleteByIds(contentIds: number[]): Promise<number> {
+  async deleteByIds(contentIds: string[]): Promise<number> {
     return prisma.content.deleteMany({
       where: {
         contentId: { in: contentIds }
@@ -92,7 +89,7 @@ export const ContentRepository = {
     }).then(res => res.count);
   },
 
-  async findUnattachedContents(cutoffDate: Date): Promise<ContentPublicDTO[]> {
+  async findUnattachedContents(cutoffDate: Date): Promise<ContentResponse[]> {
     return prisma.content.findMany({
       where: {
         sessionContents: {

@@ -1,0 +1,2 @@
+ALTER TABLE "Attendance"
+ALTER COLUMN "status" SET DEFAULT 'NOT_TAKEN';

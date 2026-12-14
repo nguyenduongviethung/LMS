@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "../../ui/dialog"
-import { UpdateUserClassDTO, UserClassPublicDTO } from "@shared/src/types/userClass.types"
+import { UpdateUserClassDTO, UserClassPublicDTO } from "./types"
 import { useUserClass } from "./UserClassContext"
 import { UserClassRole } from "@shared/src/enums/userClass.enum"
 import { Label } from "../../ui/label"
@@ -10,16 +10,13 @@ import { UserClassRoleBadge } from "./UserClassBadge"
 import { toast } from "sonner"
 import { Input } from "../../ui/input"
 import { toDatetimeLocal } from "../../lib/DateTime"
-import { WithPermission } from "@shared/src/types/permission.types"
+import { WithData } from "../../lib/entityTypes"
 
-/* =======================
-   1. Hook: form logic
-   ======================= */
 function useUpdateUserClassForm(onSuccess: () => void, userClass: UserClassPublicDTO) {
   const { updateUserClass } = useUserClass();
   const [formData, setFormData] = useState<Omit<UpdateUserClassDTO, "userId" | "classId">>({
     role: userClass.role,
-    enrolledAt: new Date()
+    enrolledAt: userClass.enrolledAt,
   })
 
   const handleChange =
@@ -45,9 +42,6 @@ function useUpdateUserClassForm(onSuccess: () => void, userClass: UserClassPubli
   }
 }
 
-/* =======================
-   2. Form: chỉ render
-   ======================= */
 function UpdateUserClassForm({
   userClass,
   onSuccess,
@@ -60,21 +54,18 @@ function UpdateUserClassForm({
   const { formData, handleChange, handleSubmit } = useUpdateUserClassForm(onSuccess, userClass)
 
   return (
-    // <form onSubmit={handleSubmit}>
-    //   {/* toàn bộ Input / Select ở đây */}
-    // </form>
     <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
+        <div className="space-y-2">
           <Label htmlFor="role">Vai trò</Label>
           <Select
             name="role"
-            value={formData.role}
+            value={formData.role ?? userClass.role}
             onValueChange={(value: UserClassRole) => handleChange("role")(value)}
           >
             <SelectTrigger className="w-full" id="role">
               <SelectValue placeholder="Chọn trạng thái">
-                <UserClassRoleBadge role={formData.role} />
+                <UserClassRoleBadge role={formData.role ?? userClass.role} />
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -86,31 +77,27 @@ function UpdateUserClassForm({
             </SelectContent>
           </Select>
         </div>
-        <div className="col-span-2">
-          <Label htmlFor="enrolledAt">Thời gian vào lớp</Label>
+        <div className="space-y-2">
+          <Label htmlFor="enrolledAt">Ngày tham gia</Label>
           <Input
             id="enrolledAt"
             type="datetime-local"
-            value={toDatetimeLocal(formData.enrolledAt)}
+            value={toDatetimeLocal(formData.enrolledAt ?? null)}
             onChange={e => handleChange("enrolledAt")(new Date(e.target.value))}
-            className="col-span-2"
             required
           />
         </div>
       </div>
-      <DialogFooter>
+      <DialogFooter className="border-t px-6 py-4">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy bỏ
         </Button>
-        <Button type="submit">Lưu</Button>
+        <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">Lưu</Button>
       </DialogFooter>
     </form>
   )
 }
 
-/* =======================
-   3. Dialog: export
-   ======================= */
 export function UpdateUserClassDialog({
   open,
   onOpenChange,
@@ -119,13 +106,13 @@ export function UpdateUserClassDialog({
 }: {
   open: boolean,
   onOpenChange: (open: boolean) => void,
-  userClass: WithPermission<UserClassPublicDTO>,
+  userClass: WithData<UserClassPublicDTO>,
   onSuccess: () => void
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className="gap-0 p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b p-6">
           <DialogTitle>Cập nhật người dùng trong lớp học</DialogTitle>
           <DialogDescription>
             Cập nhật thông tin người dùng trong lớp học.

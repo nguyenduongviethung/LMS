@@ -7,6 +7,7 @@ const router = Router();
 router.use(authenticate);
 
 router.post('/', sessionContentController.createSessionContent);
+router.put('/:sessionId/order', sessionContentController.reorderSessionContents);
 router.delete('/:sessionId/:contentId', sessionContentController.deleteSessionContent);
 
 export default router;

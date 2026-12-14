@@ -7,7 +7,6 @@ export type UserRole = typeof UserRole[keyof typeof UserRole];
 
 export const UserStatus = {
   ACTIVE: 'ACTIVE',
-  INACTIVE: 'INACTIVE',
   SUSPENDED: 'SUSPENDED',
 } as const;
 

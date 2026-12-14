@@ -1,8 +1,15 @@
 import React, { createContext, useContext, ReactNode } from 'react';
-import { FilePublicDTO } from '@shared/src/types/file.types';
+import { FileResponse } from "@shared/src/dto/getFile/getFileResponse";
 import { FileType } from '@shared/src/enums/file.enum';
 import { api } from '../../lib/axios';
 import { handleApiError } from '@/lib/handleApiError';
+
+export const normalizeExternalFileUrl = (url: string): string => {
+  const trimmedUrl = url.trim();
+  if (/^https?:\/\//i.test(trimmedUrl)) return trimmedUrl;
+  if (trimmedUrl.startsWith("//")) return `https:${trimmedUrl}`;
+  return `https://${trimmedUrl}`;
+};
 
 /* ================================
    Context Type
@@ -11,9 +18,9 @@ import { handleApiError } from '@/lib/handleApiError';
 interface FileContextType {
   /* ===== Files ===== */
 
-  addFile: (file: File) => Promise<FilePublicDTO>;
-  addLink: (link: { name: string, url: string }) => Promise<FilePublicDTO>;
-  openFile: (file: FilePublicDTO) => void;
+  addFile: (file: File) => Promise<FileResponse>;
+  addLink: (link: { name: string, url: string }) => Promise<FileResponse>;
+  openFile: (file: FileResponse) => void;
 }
 
 const FileContext = createContext<FileContextType | undefined>(undefined);
@@ -39,13 +46,11 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
      Contents API handlers
   ====================== */
 
-  const addFile = async (file: File): Promise<FilePublicDTO> => {
+  const addFile = async (file: File): Promise<FileResponse> => {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await api.post<FilePublicDTO>('/files/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await api.post<FileResponse>('/files/upload', formData);
       return {
         ...res.data,
         uploadedAt: new Date(res.data.uploadedAt)
@@ -59,9 +64,9 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const addLink = async (link: { name: string, url: string }) => {
     try {
-      const res = await api.post<FilePublicDTO>('/files/link', {
+      const res = await api.post<FileResponse>('/files/link', {
         filename: link.name,
-        url: link.url,
+        url: normalizeExternalFileUrl(link.url),
       });
       return {
         ...res.data,
@@ -75,7 +80,7 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
 
-  const openFile = async (file: FilePublicDTO) => {
+  const openFile = async (file: FileResponse) => {
     try {
       if (file.filetype === FileType.FILE) {
         const res = await api.get(
@@ -85,19 +90,19 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           }
         );
 
-        const blob = new Blob([res.data]);
-        const url = URL.createObjectURL(blob);
+        const url = URL.createObjectURL(res.data);
 
         const a = document.createElement('a');
         a.href = url;
         a.download = file.filename;
+        document.body.appendChild(a);
         a.click();
-
-        URL.revokeObjectURL(url);
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
 
       if (file.filetype === FileType.LINK && file.url) {
-        window.open(file.url, '_blank', 'noopener,noreferrer');
+        window.open(normalizeExternalFileUrl(file.url), '_blank', 'noopener,noreferrer');
         return;
       }
     }

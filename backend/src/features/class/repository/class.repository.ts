@@ -1,16 +1,18 @@
 import { prisma } from '../../../database/client';
 import { classPublicSelect } from './class.select';
-import { ClassPublicDTO, CreateClassDTO, UpdateClassDTO } from '@shared/src/types/class.types';
+import { ClassResponse } from "@shared/src/dto/getClass/getClassResponse";
+import { CreateClassRequest } from "@shared/src/dto/createClass/createClassRequest";
+import { UpdateClassRequest } from "@shared/src/dto/updateClass/updateClassRequest";
 
 export const ClassRepository = {
-  async findAllIds(): Promise<number[]> {
+  async findAllIds(): Promise<string[]> {
     return prisma.class.findMany({
       where: { deletedAt: null },
       select: { classId: true },
     }).then(classes => classes.map(c => c.classId));
   },
 
-  async findByIds(classIds: number[]): Promise<ClassPublicDTO[]> {
+  async findByIds(classIds: string[]): Promise<ClassResponse[]> {
     return prisma.class.findMany({
       where: {
         deletedAt: null,
@@ -20,7 +22,7 @@ export const ClassRepository = {
     });
   },
 
-  async findById(classId: number): Promise<ClassPublicDTO | null> {
+  async findById(classId: string): Promise<ClassResponse | null> {
     return prisma.class.findFirst({
       where: {
         deletedAt: null,
@@ -30,7 +32,7 @@ export const ClassRepository = {
     });
   },
 
-  async findBySessionId(sessionId: number): Promise<ClassPublicDTO[]> {
+  async findBySessionId(sessionId: string): Promise<ClassResponse[]> {
     return prisma.class.findMany({
       where: {
         sessions: {
@@ -44,7 +46,7 @@ export const ClassRepository = {
     });
   },
 
-  async findByContentId(contentId: number): Promise<ClassPublicDTO[]> {
+  async findByContentId(contentId: string): Promise<ClassResponse[]> {
     return prisma.class.findMany({
       where: {
         sessions: {
@@ -62,7 +64,7 @@ export const ClassRepository = {
     });
   },
 
-  create(data: CreateClassDTO): Promise<ClassPublicDTO> {
+  create(data: CreateClassRequest): Promise<ClassResponse> {
     return prisma.class.create({
       data,
       select: classPublicSelect
@@ -70,7 +72,7 @@ export const ClassRepository = {
   },
 
 
-  update(classId: number, data: UpdateClassDTO): Promise<ClassPublicDTO> {
+  update(classId: string, data: UpdateClassRequest): Promise<ClassResponse> {
     return prisma.class.update({
       where: { classId },
       data,
@@ -78,7 +80,7 @@ export const ClassRepository = {
     });
   },
 
-  delete(classId: number): Promise<ClassPublicDTO> {
+  delete(classId: string): Promise<ClassResponse> {
     return prisma.class.update({
       data: { deletedAt: new Date() },
       where: { classId },

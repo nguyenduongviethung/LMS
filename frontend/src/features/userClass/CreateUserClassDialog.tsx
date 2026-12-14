@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "../../ui/dialog"
-import { CreateUserClassDTO } from "@shared/src/types/userClass.types"
+import { CreateUserClassDTO } from "./types"
 import { useUserClass } from "./UserClassContext"
 import { UserClassRole } from "@shared/src/enums/userClass.enum"
 import { Label } from "../../ui/label"
@@ -8,18 +8,15 @@ import { Button } from "../../ui/button"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../../ui/select"
 import { UserClassRoleBadge } from "./UserClassBadge"
 import { toast } from "sonner"
-import { UserPublicDTO } from "@shared/src/types/user.types"
-import { ClassPublicDTO } from "@shared/src/types/class.types"
+import { UserResponse } from "@shared/src/dto/getUser/getUserResponse";
+import { ClassResponse } from "@shared/src/dto/getClass/getClassResponse";
 import { Input } from "../../ui/input"
 import { toDatetimeLocal } from "../../lib/DateTime"
-import { WithPermission } from "@shared/src/types/permission.types"
+import { WithData } from "../../lib/entityTypes"
 
-/* =======================
-   1. Hook: form logic
-   ======================= */
-function useCreateUserClassForm(onSuccess: () => void, fixedUser?: WithPermission<UserPublicDTO>, fixedClass?: WithPermission<ClassPublicDTO>, role?: UserClassRole) {
+function useCreateUserClassForm(onSuccess: () => void, fixedUser?: WithData<UserResponse>, fixedClass?: WithData<ClassResponse>, role?: UserClassRole) {
   const { createUserClass } = useUserClass();
-  const [formData, setFormData] = useState<Omit<CreateUserClassDTO, "userId" | "classId"> & { userId: number | null; classId: number | null }>({
+  const [formData, setFormData] = useState<Omit<CreateUserClassDTO, "userId" | "classId"> & { userId: string | null; classId: string | null }>({
     userId: fixedUser?.data.userId ?? null,
     classId: fixedClass?.data.classId ?? null,
     role: role ?? UserClassRole.STUDENT,
@@ -61,71 +58,73 @@ function useCreateUserClassForm(onSuccess: () => void, fixedUser?: WithPermissio
   }
 }
 
-/* =======================
-   2. Form: chỉ render
-   ======================= */
 function CreateUserClassForm({
   fixedUser,
   fixedClass,
   userOptions,
   classOptions,
   role,
+  fixedRole,
   onSuccess,
   onCancel
 }: {
-  fixedUser?: WithPermission<UserPublicDTO>,
-  fixedClass?: WithPermission<ClassPublicDTO>,
-  userOptions?: WithPermission<UserPublicDTO>[],
-  classOptions?: WithPermission<ClassPublicDTO>[],
+  fixedUser?: WithData<UserResponse>,
+  fixedClass?: WithData<ClassResponse>,
+  userOptions?: WithData<UserResponse>[],
+  classOptions?: WithData<ClassResponse>[],
   role?: UserClassRole,
+  fixedRole?: UserClassRole,
   onSuccess: () => void,
   onCancel: () => void
 }) {
   const { formData, handleChange, handleSubmit } = useCreateUserClassForm(onSuccess, fixedUser, fixedClass, role)
 
   return (
-    // <form onSubmit={handleSubmit}>
-    //   {/* toàn bộ Input / Select ở đây */}
-    // </form>
     <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2">
-          {userOptions && <Label htmlFor="user">Người dùng</Label>}
-          {userOptions && <Select
-            name="user"
-            value={formData.userId?.toString()}
-            onValueChange={(value: string) => handleChange("userId")(Number(value))}
-          >
-            <SelectTrigger className="w-full" id="user">
-              <SelectValue placeholder="Chọn người dùng" />
-            </SelectTrigger>
-            <SelectContent>
-              {userOptions.map(user => (
-                <SelectItem key={user.data.userId} value={user.data.userId.toString()}>
-                  {user.data.name} {user.data.studyPlace ? `({${user.data.studyPlace})` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>}
-          {classOptions && <Label htmlFor="class">Lớp học</Label>}
-          {classOptions && <Select
-            name="class"
-            value={formData.classId?.toString()}
-            onValueChange={(value: string) => handleChange("classId")(Number(value))}
-          >
-            <SelectTrigger className="w-full" id="class">
-              <SelectValue placeholder="Chọn lớp học" />
-            </SelectTrigger>
-            <SelectContent>
-              {classOptions.map(cls => (
-                <SelectItem key={cls.data.classId} value={cls.data.classId.toString()}>
-                  {cls.data.name} {cls.data.description ? `({${cls.data.description})` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>}
-        </div>
-        <div className="col-span-2">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
+        {userOptions && (
+          <div className="space-y-2">
+            <Label htmlFor="user">Người dùng</Label>
+            <Select
+              name="user"
+              value={formData.userId?.toString()}
+              onValueChange={(value: string) => handleChange("userId")(value)}
+            >
+              <SelectTrigger className="w-full" id="user">
+                <SelectValue placeholder="Chọn người dùng" />
+              </SelectTrigger>
+              <SelectContent>
+                {userOptions.map(user => (
+                  <SelectItem key={user.data.userId} value={user.data.userId}>
+                    {user.data.name} {user.data.studyPlace ? `(${user.data.studyPlace})` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {classOptions && (
+          <div className="space-y-2">
+            <Label htmlFor="class">Lớp học</Label>
+            <Select
+              name="class"
+              value={formData.classId?.toString()}
+              onValueChange={(value: string) => handleChange("classId")(value)}
+            >
+              <SelectTrigger className="w-full" id="class">
+                <SelectValue placeholder="Chọn lớp học" />
+              </SelectTrigger>
+              <SelectContent>
+                {classOptions.map(cls => (
+                  <SelectItem key={cls.data.classId} value={cls.data.classId}>
+                    {cls.data.name} {cls.data.description ? `(${cls.data.description})` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {!fixedRole && <div className="space-y-2">
           <Label htmlFor="role">Vai trò</Label>
           <Select
             name="role"
@@ -145,33 +144,28 @@ function CreateUserClassForm({
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="col-span-2">
+        </div>}
+        <div className="space-y-2">
           <Label htmlFor="enrolledAt">Thời gian vào lớp</Label>
           <Input
             id="enrolledAt"
             type="datetime-local"
-            value={toDatetimeLocal(formData.enrolledAt)}
+            value={toDatetimeLocal(formData.enrolledAt ?? null)}
             onChange={e => handleChange("enrolledAt")(new Date(e.target.value))}
-            className="col-span-2"
             required
           />
         </div>
       </div>
-      <DialogFooter>
+      <DialogFooter className="border-t px-6 py-4">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy bỏ
         </Button>
-        <Button type="submit">Thêm</Button>
+        <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">Thêm</Button>
       </DialogFooter>
     </form>
-
   )
 }
 
-/* =======================
-   3. Dialog: export
-   ======================= */
 export function CreateUserClassDialog({
   open,
   onOpenChange,
@@ -180,21 +174,23 @@ export function CreateUserClassDialog({
   fixedClass,
   userOptions,
   classOptions,
-  role
+  role,
+  fixedRole
 }: {
   open: boolean,
   onOpenChange: (open: boolean) => void,
   onSuccess: () => void,
-  fixedUser?: WithPermission<UserPublicDTO>,
-  fixedClass?: WithPermission<ClassPublicDTO>,
-  userOptions?: WithPermission<UserPublicDTO>[],
-  classOptions?: WithPermission<ClassPublicDTO>[],
-  role?: UserClassRole
+  fixedUser?: WithData<UserResponse>,
+  fixedClass?: WithData<ClassResponse>,
+  userOptions?: WithData<UserResponse>[],
+  classOptions?: WithData<ClassResponse>[],
+  role?: UserClassRole,
+  fixedRole?: UserClassRole
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className="gap-0 p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b p-6">
           <DialogTitle>Thêm người dùng mới vào lớp học</DialogTitle>
           <DialogDescription>
             Điền thông tin để thêm người dùng mới vào lớp học.
@@ -207,6 +203,7 @@ export function CreateUserClassDialog({
           userOptions={userOptions}
           classOptions={classOptions}
           role={role}
+          fixedRole={fixedRole}
           onSuccess={onSuccess}
           onCancel={() => onOpenChange(false)}
         />

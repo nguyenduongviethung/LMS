@@ -1,156 +1,144 @@
-import React, { useEffect } from 'react';
-import { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useUser } from './UserContext';
-import { UserPublicDTO } from '@shared/src/types/user.types';
-import { WithPermission } from '@shared/src/types/permission.types';
 import { Button } from '../../ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../ui/table';
-import { ArrowLeft, Mail, Phone, Calendar, GraduationCap, Briefcase, CircleCheck, CircleX, Plus, Edit, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2, Ban, ShieldCheck, School, Eye, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { UpdateUserDialog } from '../../features/user/UpdateUserDialog';
-import { UserRoleBadge, UserStatusBadge } from '../../features/user/UserBadge';
-import { UserClassRoleBadge } from '../../features/userClass/UserClassBadge';
 import { DeleteUserDialog } from '../../features/user/DeleteUserDialog';
-import { useUserClass } from '../userClass/UserClassContext';
-import { UserClassPublicDTO } from '@shared/src/types/userClass.types';
-import { CreateUserClassDialog } from '../../features/userClass/CreateUserClassDialog';
-import { DeleteUserClassDialog } from '../../features/userClass/DeleteUserClassDialog';
-import { UpdateUserClassDialog } from '../../features/userClass/UpdateUserClassDialog';
-import { useClass } from '../class/ClassContext';
+import { AccessRole } from "@shared/src/enums/userClass.enum";
+import { isAdmin } from '../../lib/role';
+import { useAuth } from '../auth/AuthContext';
+import { UserInformationCard } from './UserDetailCards';
+import { BlockUserDialog } from './BlockUserDialog';
+import { UserStatus } from '@shared/src/enums/user.enum';
+import type { UserClassResponse } from "@shared/src/dto/getUserClass/getUserClassResponse";
+import { api } from "../../lib/axios";
+import { handleApiError } from "../../lib/handleApiError";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { Card, CardContent, CardHeader, CardTitle } from "../../ui/card";
+import { formatDate } from "../../lib/DateTime";
+import { UserClassRoleBadge, UserClassStatusBadge } from "../userClass/UserClassBadge";
+import { UserClassStatus, UserClassRole } from "@shared/src/enums/userClass.enum";
+import { getPageItems } from "../../lib/pagination";
+import { UserClassProvider, useUserClass } from "../userClass/UserClassContext";
+import { CreateUserClassDialog } from "../userClass/CreateUserClassDialog";
+import { UpdateUserClassDialog } from "../userClass/UpdateUserClassDialog";
+import { DeleteUserClassDialog } from "../userClass/DeleteUserClassDialog";
+import type { UserClassPublicDTO } from "../userClass/types";
+import { asWithData, WithData } from "../../lib/entityTypes";
+import { useClass } from "../class/ClassContext";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../ui/alert-dialog";
+import { toast } from "sonner";
+import { Tabs, TabsList, TabsTrigger } from "../../ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../ui/select";
 
-const UserClassesSection: React.FC<{ user: WithPermission<UserPublicDTO>, userClasses: WithPermission<UserClassPublicDTO>[], onChange: () => void }> = ({ user, userClasses, onChange }) => {
-  const { classes, fetchClasses } = useClass();
-  const [selectedUserClass, setSelectedUserClass] = useState<WithPermission<UserClassPublicDTO> | null>(null);
-  const [openCreate, setOpenCreate] = useState(false);
-  const [openUpdate, setOpenUpdate] = useState(false);
-  const [openDelete, setOpenDelete] = useState(false);
-
-  useEffect(() => {
-    const fetchData = fetchClasses;
-    fetchData();
-  }, []);
-  const classOptions = classes.filter(cls => cls.permission.canCreateUserClass);
-
-  const handleCreate = async () => {
-    setSelectedUserClass(null);
-    setOpenCreate(true);
-  }
-
-  const handleUpdate = async (userClass: WithPermission<UserClassPublicDTO>) => {
-    setSelectedUserClass(userClass);
-    setOpenUpdate(true);
-  }
-
-  const handleDelete = async (userClass: WithPermission<UserClassPublicDTO>) => {
-    setSelectedUserClass(userClass);
-    setOpenDelete(true);
-  }
-
-  const handleSuccess = async () => {
-    onChange();
-    setOpenCreate(false);
-    setOpenUpdate(false);
-    setOpenDelete(false);
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>Danh sách lớp học</CardTitle>
-          {classOptions.length > 0 && <Button
-            variant="outline"
-            size="sm"
-            onClick={handleCreate}
-          >
-            <Plus className="size-4 mr-2" />
-            Thêm
-          </Button>}
-        </div>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Tên lớp</TableHead>
-              <TableHead>Vai trò</TableHead>
-              <TableHead>Ngày tham gia</TableHead>
-              <TableHead className="text-right">Hành động</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {userClasses.map((userClass) => (
-              <TableRow key={userClass.data.userClassId}>
-                <TableCell>
-                  {userClass.permission.canGetClass ? (<Link
-                    to={`/classes/${userClass.data.class.classId}`}
-                    className="text-blue-600 hover:underline font-medium"
-                  >
-                    {userClass.data.class.name}
-                  </Link>) : userClass.data.class.name}
-                </TableCell>
-                <TableCell><UserClassRoleBadge role={userClass.data.role} /></TableCell>
-                <TableCell>{new Date(userClass.data.enrolledAt).toLocaleDateString('vi-VN')}</TableCell>
-                <TableCell className="text-right">
-                  {userClass.permission.canGet && <Button variant="outline" size="sm" asChild>
-                    <Link to={`/user-classes/${userClass.data.userClassId}`}>Xem chi tiết</Link>
-                  </Button>}
-                  {userClass.permission.canUpdate && <Button
-                    variant="outline"
-                    size="sm"
-                    className="ml-2"
-                    onClick={() => handleUpdate(userClass)}
-                  >
-                    <Edit className="size-4" />
-                  </Button>}
-                  {userClass.permission.canDelete && <Button
-                    variant="outline"
-                    size="sm"
-                    className="ml-2 text-red-600"
-                    onClick={() => handleDelete(userClass)}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-      {!selectedUserClass && <CreateUserClassDialog open={openCreate} onOpenChange={setOpenCreate} onSuccess={handleSuccess} fixedUser={user} classOptions={classOptions} />}
-      {selectedUserClass && <UpdateUserClassDialog open={openUpdate} onOpenChange={setOpenUpdate} onSuccess={handleSuccess} userClass={selectedUserClass} />}
-      {selectedUserClass && <DeleteUserClassDialog open={openDelete} onOpenChange={setOpenDelete} onSuccess={handleSuccess} userClass={selectedUserClass} />}
-    </Card>
-  )
-}
+const PAGE_SIZES = [10, 20, 50];
 
 export const UserDetailPage: React.FC = () => {
 
   const { userId: userIdString } = useParams();
-  const userId = Number(userIdString);
-  if (Number.isNaN(userId)) throw new Error("Invalid currentUserId: NaN");
+  const userId = userIdString;
+  if (!userId) throw new Error("Missing userId");
 
+  const { currentUser: authUser } = useAuth();
+  const isAdministrator = isAdmin(authUser?.role);
+  return (
+    <UserClassProvider>
+      <UserDetailContent userId={userId} authUser={authUser} isAdministrator={isAdministrator} />
+    </UserClassProvider>
+  );
+};
+
+function UserDetailContent({
+  userId,
+  authUser,
+  isAdministrator,
+}: {
+  userId: string;
+  authUser: ReturnType<typeof useAuth>["currentUser"];
+  isAdministrator: boolean;
+}) {
   const { currentUser, fetchUser } = useUser();
-  const { userClasses, fetchUserClasses } = useUserClass();
+  const activeUser = currentUser?.data.userId === userId ? currentUser : null;
+  const [userClasses, setUserClasses] = useState<UserClassPublicDTO[]>([]);
+  const [loadingUserClasses, setLoadingUserClasses] = useState(false);
+  const isOwnProfile = authUser?.userId === userId;
+  const canViewUserClasses = true;
+  const { classes, fetchClasses } = useClass();
+  const { updateUserClass } = useUserClass();
+  const [totalClasses, setTotalClasses] = useState(0);
+  const [classCounts, setClassCounts] = useState({ active: 0, suspended: 0 });
+  const [membershipStatus, setMembershipStatus] = useState<UserClassStatus>(UserClassStatus.ACTIVE);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [createMembershipOpen, setCreateMembershipOpen] = useState(false);
+  const [updateMembership, setUpdateMembership] = useState<WithData<UserClassPublicDTO> | null>(null);
+  const [deleteMembership, setDeleteMembership] = useState<WithData<UserClassPublicDTO> | null>(null);
+  const [membershipToSuspend, setMembershipToSuspend] = useState<UserClassPublicDTO | null>(null);
+  const canCreateMembership = isAdministrator || authUser?.classRoles?.includes(UserClassRole.TEACHER);
+  const totalPages = Math.max(1, Math.ceil(totalClasses / pageSize));
+  const pageItems = getPageItems(page, totalPages);
 
   useEffect(() => {
-    const fetchData = async () => {
-      fetchUser(userId);
-      fetchUserClasses({ userId });
-    };
-    fetchData();
-  }, []);
+    void fetchUser(userId);
+  }, [userId]);
+
+  useEffect(() => {
+    if (canCreateMembership) void fetchClasses();
+  }, [canCreateMembership]);
+
+  useEffect(() => {
+    if (!activeUser || !canViewUserClasses) {
+      setUserClasses([]);
+      setTotalClasses(0);
+      return;
+    }
+    let active = true;
+    setLoadingUserClasses(true);
+    void api.get<{
+      items: (UserClassResponse & { classUserCount: number })[];
+      total: number;
+      statusCounts: { active: number; suspended: number };
+    }>(
+      `/users/${userId}/classes`,
+      { params: { page, pageSize, ...(isAdministrator ? { status: membershipStatus } : {}) } },
+    ).then(({ data }) => {
+      if (active) {
+        setUserClasses(data.items.map(item => ({
+          ...item,
+          enrolledAt: new Date(item.enrolledAt),
+          user: {
+            ...item.user,
+            createdAt: new Date(item.user.createdAt),
+            updatedAt: new Date(item.user.updatedAt),
+            deletedAt: item.user.deletedAt ? new Date(item.user.deletedAt) : null,
+          },
+          class: {
+            ...item.class,
+            createdAt: new Date(item.class.createdAt),
+            updatedAt: new Date(item.class.updatedAt),
+          },
+        })));
+        setTotalClasses(data.total);
+        setClassCounts(data.statusCounts);
+      }
+    }).catch(error => {
+      if (active) handleApiError(error);
+    }).finally(() => {
+      if (active) setLoadingUserClasses(false);
+    });
+    return () => { active = false; };
+  }, [userId, activeUser, canViewUserClasses, isAdministrator, membershipStatus, page, pageSize]);
 
   const [openEdit, setOpenEdit] = useState(false);
   const [openDelete, setOpenDelete] = useState(false);
+  const [openBlock, setOpenBlock] = useState(false);
 
   const handleEdit = () => {
     setOpenEdit(true);
@@ -160,166 +148,341 @@ export const UserDetailPage: React.FC = () => {
   }
 
   const handleSuccess = () => {
-    fetchUser(userId);
+    void fetchUser(userId);
+    void refreshUserClasses();
     setOpenEdit(false);
     setOpenDelete(false);
+    setOpenBlock(false);
   }
 
-  const handleUserClassChanged = async () => {
-    await fetchUserClasses({ userId });
+  const refreshUserClasses = async () => {
+    if (!canViewUserClasses) return;
+    try {
+      const { data } = await api.get<{
+        items: (UserClassResponse & { classUserCount: number })[];
+        total: number;
+        statusCounts: { active: number; suspended: number };
+      }>(
+        `/users/${userId}/classes`,
+        { params: { page, pageSize, ...(isAdministrator ? { status: membershipStatus } : {}) } },
+      );
+      setUserClasses(data.items.map(item => ({
+        ...item,
+        enrolledAt: new Date(item.enrolledAt),
+        user: {
+          ...item.user,
+          createdAt: new Date(item.user.createdAt),
+          updatedAt: new Date(item.user.updatedAt),
+          deletedAt: item.user.deletedAt ? new Date(item.user.deletedAt) : null,
+        },
+        class: {
+          ...item.class,
+          createdAt: new Date(item.class.createdAt),
+          updatedAt: new Date(item.class.updatedAt),
+        },
+      })));
+      setTotalClasses(data.total);
+      setClassCounts(data.statusCounts);
+    } catch (error) {
+      handleApiError(error);
+    }
   };
 
+  const changeMembershipTab = (nextStatus: UserClassStatus) => {
+    setMembershipStatus(nextStatus);
+    setPage(1);
+  };
 
-  return currentUser ? (
+  const changeMembershipStatus = async () => {
+    if (!membershipToSuspend) return;
+    try {
+      await updateUserClass(membershipToSuspend.userClassId, {
+        status: membershipToSuspend.status === UserClassStatus.ACTIVE
+          ? UserClassStatus.SUSPENDED
+          : UserClassStatus.ACTIVE,
+      });
+      toast.success(membershipToSuspend.status === UserClassStatus.ACTIVE
+        ? "Đã cấm người dùng trong lớp"
+        : "Đã mở quyền người dùng trong lớp");
+      setMembershipToSuspend(null);
+      await refreshUserClasses();
+    } catch {
+      setMembershipToSuspend(null);
+    }
+  };
+
+  const canUpdateUser = isAdministrator || isOwnProfile;
+  const canListUsers = isAdministrator || authUser?.classRoles?.some(
+    role => role === AccessRole.TEACHER || role === AccessRole.TEACHER_ASSISTANT,
+  );
+
+  return activeUser ? (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         <Button variant="outline" asChild>
-          <Link to="/users">
+          <Link to={canListUsers ? "/users" : "/"}>
             <ArrowLeft className="size-4 mr-2" />
             Quay lại
           </Link>
         </Button>
         <div className='flex-1'>
-          <h1 className="text-3xl">{currentUser.data.name}</h1>
-          <p className="text-gray-500 mt-1">Chi tiết thông tin người dùng</p>
+          <h1 className="text-3xl">{activeUser.data.name}</h1>
+          <p className="text-gray-500 mt-1">Hồ sơ người dùng</p>
         </div>
-        {currentUser.permission.canUpdate && <Button
+        {canUpdateUser && <Button
           variant="outline"
           size="sm"
           onClick={handleEdit}
         >
-          <Edit className="size-4 mr-2" />
-          Sửa
+          <Pencil className="size-4 mr-2" />
+          Chỉnh sửa
         </Button>}
-        {currentUser.permission.canDelete && <Button
+        {isAdministrator && authUser?.userId !== userId && <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setOpenBlock(true)}
+          className={activeUser.data.status === UserStatus.SUSPENDED
+            ? "border-green-300 bg-green-50 text-green-800 hover:bg-green-100"
+            : "border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100"}
+        >
+          {activeUser.data.status === UserStatus.SUSPENDED
+            ? <ShieldCheck className="size-4 mr-2" />
+            : <Ban className="size-4 mr-2" />}
+          {activeUser.data.status === UserStatus.SUSPENDED ? "Bỏ chặn người dùng" : "Chặn người dùng"}
+        </Button>}
+        {isAdministrator && <Button
           variant="destructive"
           size="sm"
           onClick={handleDelete}
         >
           <Trash2 className="size-4 mr-2" />
-          Xóa
+          Xóa người dùng
         </Button>}
-        {currentUser.permission.canUpdate && <UpdateUserDialog open={openEdit} onOpenChange={setOpenEdit} user={currentUser} onSuccess={handleSuccess} />}
-        {currentUser.permission.canDelete && <DeleteUserDialog open={openDelete} onOpenChange={setOpenDelete} user={currentUser} onSuccess={handleSuccess} />}
+        {canUpdateUser && <UpdateUserDialog open={openEdit} onOpenChange={setOpenEdit} user={activeUser} onSuccess={handleSuccess} />}
+        {isAdministrator && authUser?.userId !== userId && <BlockUserDialog open={openBlock} onOpenChange={setOpenBlock} user={activeUser} onSuccess={handleSuccess} />}
+        {isAdministrator && <DeleteUserDialog open={openDelete} onOpenChange={setOpenDelete} user={activeUser} onSuccess={handleSuccess} />}
       </div>
 
-      <div className="grid grid-cols-3 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Thông tin cơ bản</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {currentUser.data.email && (
-              <div className="flex items-center gap-2">
-                <Mail className="size-4 text-gray-400" />
-                <div>
-                  <p className="text-sm text-gray-500">Email</p>
-                  <p>{currentUser.data.email}</p>
+      <div className="space-y-6">
+        <UserInformationCard user={activeUser.data} canManageAvatar={canUpdateUser} />
+        {canViewUserClasses && (
+          <section>
+            <Card>
+              <CardHeader className="flex flex-row items-center gap-4 space-y-0">
+                <div className="min-w-0 flex-1">
+                  <CardTitle>Danh sách lớp học ({totalClasses})</CardTitle>
                 </div>
-              </div>
-            )}
-            {currentUser.data.phone && (
-              <div className="flex items-center gap-2">
-                <Phone className="size-4 text-gray-400" />
-                <div>
-                  <p className="text-sm text-gray-500">Số điện thoại</p>
-                  <p>{currentUser.data.phone}</p>
+                {canCreateMembership && (
+                  <Button
+                    className="bg-blue-600 text-white hover:bg-blue-700"
+                    onClick={() => setCreateMembershipOpen(true)}
+                  >
+                    <Plus className="mr-2 size-4" />Thêm người dùng
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {isAdministrator && (
+                  <Tabs value={membershipStatus} onValueChange={value => changeMembershipTab(value as UserClassStatus)}>
+                    <TabsList className="h-auto gap-6 rounded-none bg-transparent p-0">
+                      <TabsTrigger
+                        value={UserClassStatus.ACTIVE}
+                        className="h-10 rounded-none border-0 border-b-2 border-transparent px-1 data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-700"
+                      >
+                        Đang hoạt động <span className="ml-1 text-xs text-muted-foreground">{classCounts.active}</span>
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value={UserClassStatus.SUSPENDED}
+                        className="h-10 rounded-none border-0 border-b-2 border-transparent px-1 data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-700"
+                      >
+                        Đã bị chặn <span className="ml-1 rounded-full bg-red-50 px-1.5 py-0.5 text-xs text-red-700">{classCounts.suspended}</span>
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                )}
+                {loadingUserClasses ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">Đang tải danh sách lớp học...</p>
+                ) : userClasses.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">Người dùng chưa tham gia lớp học nào.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-[#faf9fc] hover:bg-[#faf9fc]">
+                          <TableHead className="font-semibold text-slate-700">Tên lớp học</TableHead>
+                          <TableHead className="font-semibold text-slate-700">Mô tả</TableHead>
+                          <TableHead className="font-semibold text-slate-700">Vai trò</TableHead>
+                          <TableHead className="font-semibold text-slate-700">Trạng thái</TableHead>
+                          <TableHead className="font-semibold text-slate-700">Ngày tham gia</TableHead>
+                          <TableHead className="text-right font-semibold text-slate-700">Hành động</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {userClasses.map(membership => (
+                          <TableRow key={membership.userClassId} className="hover:bg-[#eef5ff]">
+                            <TableCell>
+                              <div className="space-y-1">
+                                <Link
+                                  to={`/classes/${membership.class.classId}`}
+                                  className="flex items-center gap-2 font-medium text-blue-700 hover:underline"
+                                >
+                                  <School className="size-4 shrink-0" />
+                                  {membership.class.name}
+                                </Link>
+                                <p className="pl-6 text-xs text-muted-foreground">
+                                  {membership.classUserCount ?? 0} người dùng
+                                </p>
+                              </div>
+                            </TableCell>
+                            <TableCell className="max-w-md whitespace-normal">{membership.class.description || "—"}</TableCell>
+                            <TableCell><UserClassRoleBadge role={membership.role} /></TableCell>
+                            <TableCell><UserClassStatusBadge status={membership.status} /></TableCell>
+                            <TableCell>{formatDate(membership.enrolledAt)}</TableCell>
+                            <TableCell>
+                              <div className="flex justify-end gap-1">
+                                <Button variant="outline" size="icon" className="size-8" aria-label="Xem hồ sơ lớp" asChild>
+                                  <Link to={`/user-classes/${membership.userClassId}`}><Eye className="size-4" /></Link>
+                                </Button>
+                                {isAdministrator && (
+                                  <>
+                                    <Button
+                                      variant="outline"
+                                      size="icon"
+                                      className="size-8"
+                                      aria-label="Chỉnh sửa"
+                                      onClick={() => setUpdateMembership(asWithData(membership))}
+                                    >
+                                      <Pencil className="size-4 text-blue-600" />
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      size="icon"
+                                      className="size-8"
+                                      title={membership.status === UserClassStatus.ACTIVE ? "Cấm người dùng trong lớp" : "Bỏ cấm người dùng trong lớp"}
+                                      aria-label={membership.status === UserClassStatus.ACTIVE ? "Cấm người dùng trong lớp" : "Bỏ cấm người dùng trong lớp"}
+                                      onClick={() => setMembershipToSuspend(membership)}
+                                    >
+                                      {membership.status === UserClassStatus.ACTIVE
+                                        ? <Ban className="size-4 text-red-600" />
+                                        : <ShieldCheck className="size-4 text-green-600" />}
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      size="icon"
+                                      className="size-8 text-red-600 hover:text-red-700"
+                                      aria-label="Xóa"
+                                      onClick={() => setDeleteMembership(asWithData(membership))}
+                                    >
+                                      <Trash2 className="size-4 text-red-600" />
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 pt-4 pb-3 text-sm text-slate-600">
+                  <div className="flex items-center gap-3">
+                    <span>
+                      Hiển thị {totalClasses === 0 ? 0 : (page - 1) * pageSize + 1} - {Math.min(page * pageSize, totalClasses)} trong tổng số {totalClasses} lớp học
+                    </span>
+                    <Select value={String(pageSize)} onValueChange={value => { setPageSize(Number(value)); setPage(1); }}>
+                      <SelectTrigger className="h-8 w-44 border-slate-300 bg-white"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {PAGE_SIZES.map(size => <SelectItem key={size} value={String(size)}>{size} hàng / trang</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" disabled={page <= 1 || loadingUserClasses} onClick={() => setPage(current => current - 1)}>
+                      <ChevronLeft className="mr-1 size-4" /> Trước
+                    </Button>
+                    <div className="flex items-center gap-1">
+                      {pageItems.map((item, index) => item === "ellipsis"
+                        ? <span key={`ellipsis-${index}`} className="px-1 text-slate-500">…</span>
+                        : (
+                          <Button
+                            key={item}
+                            variant={item === page ? "default" : "outline"}
+                            size="icon"
+                            aria-current={item === page ? "page" : undefined}
+                            aria-label={`Trang ${item}`}
+                            className={`size-8 ${item === page ? "bg-blue-600 text-white hover:bg-blue-700" : "border-slate-300 bg-white"}`}
+                            disabled={loadingUserClasses}
+                            onClick={() => setPage(item)}
+                          >
+                            {item}
+                          </Button>
+                        ))}
+                    </div>
+                    <Button variant="outline" size="sm" disabled={page >= totalPages || loadingUserClasses} onClick={() => setPage(current => current + 1)}>
+                      Sau <ChevronRight className="ml-1 size-4" />
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              </CardContent>
+            </Card>
+          </section>
+        )}
+        {activeUser && (
+          <>
+            <CreateUserClassDialog
+              open={createMembershipOpen}
+              onOpenChange={setCreateMembershipOpen}
+              onSuccess={() => {
+                setCreateMembershipOpen(false);
+                void refreshUserClasses();
+              }}
+              fixedUser={activeUser}
+              classOptions={classes}
+            />
+            {updateMembership && (
+              <UpdateUserClassDialog
+                open
+                onOpenChange={open => { if (!open) setUpdateMembership(null); }}
+                userClass={updateMembership}
+                onSuccess={() => {
+                  setUpdateMembership(null);
+                  void refreshUserClasses();
+                }}
+              />
             )}
-            {currentUser.data.birthDate && (
-              <div className="flex items-center gap-2">
-                <Calendar className="size-4 text-gray-400" />
-                <div>
-                  <p className="text-sm text-gray-500">Ngày sinh</p>
-                  <p>{new Date(currentUser.data.birthDate).toLocaleDateString('vi-VN')}</p>
-                </div>
-              </div>
+            {deleteMembership && (
+              <DeleteUserClassDialog
+                open
+                onOpenChange={open => { if (!open) setDeleteMembership(null); }}
+                userClass={deleteMembership}
+                onSuccess={() => {
+                  setDeleteMembership(null);
+                  void refreshUserClasses();
+                }}
+              />
             )}
-            {currentUser.data.studyPlace && (
-              <div className="flex items-center gap-2">
-                <GraduationCap className="size-4 text-gray-400" />
-                <div>
-                  <p className="text-sm text-gray-500">Nơi học</p>
-                  <p>{currentUser.data.studyPlace}</p>
-                </div>
-              </div>
-            )}
-            {currentUser.data.workPlace && (
-              <div className="flex items-center gap-2">
-                <Briefcase className="size-4 text-gray-400" />
-                <div>
-                  <p className="text-sm text-gray-500">Nơi làm việc</p>
-                  <p>{currentUser.data.workPlace}</p>
-                </div>
-              </div>
-            )}
-            <div>
-              <p className="text-sm text-gray-500 mb-1">Vai trò</p>
-              <UserRoleBadge role={currentUser.data.role} />
-            </div>
-            <div>
-              <p className="text-sm text-gray-500 mb-1">Trạng thái</p>
-              <UserStatusBadge status={currentUser.data.status} />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Thống kê học tập</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <p className="text-sm text-gray-500">Lớp học tham gia</p>
-              <p className="text-2xl font-bold">{userClasses.length}</p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Tỷ lệ điểm danh</p>
-              <div className="flex items-center gap-2">
-                <p className="text-2xl font-bold">{80}%</p>
-                <span className="text-sm text-gray-400">({8}/{10})</span>
-              </div>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Bài tập hoàn thành</p>
-              <p className="text-2xl font-bold">{20}/{25}</p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Điểm trung bình</p>
-              <p className="text-2xl font-bold">{8.5}</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Học phí</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CircleCheck className="size-4 text-green-600" />
-                <span className="text-sm text-gray-500">Đã thanh toán</span>
-              </div>
-              <p className="font-bold text-green-600">{0}</p>
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CircleX className="size-4 text-red-600" />
-                <span className="text-sm text-gray-500">Chưa thanh toán</span>
-              </div>
-              <p className="font-bold text-red-600">{0}</p>
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t">
-              <span className="text-sm text-gray-500">Tổng cộng</span>
-              <p className="font-bold">{0}</p>
-            </div>
-          </CardContent>
-        </Card>
+            <AlertDialog open={!!membershipToSuspend} onOpenChange={open => { if (!open) setMembershipToSuspend(null); }}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    {membershipToSuspend?.status === UserClassStatus.ACTIVE ? "Cấm người dùng trong lớp?" : "Mở quyền người dùng trong lớp?"}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {membershipToSuspend?.user.name} · {membershipToSuspend?.class.name}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Hủy</AlertDialogCancel>
+                  <AlertDialogAction onClick={event => { event.preventDefault(); void changeMembershipStatus(); }}>
+                    Xác nhận
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </>
+        )}
       </div>
-
-      <UserClassesSection user={currentUser} userClasses={userClasses} onChange={handleUserClassChanged} />
     </div>
   ) : null;
-};
+}

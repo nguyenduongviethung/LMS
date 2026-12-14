@@ -2,8 +2,9 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogHea
 import { Button } from "../../ui/button";
 import { useUser } from "./UserContext";
 import { toast } from "sonner";
-import { UserPublicDTO } from "@shared/src/types/user.types";
-import { WithPermission } from "@shared/src/types/permission.types";
+import { UserResponse } from "@shared/src/dto/getUser/getUserResponse";
+import { WithData } from "../../lib/entityTypes";
+import { formatDate } from "../../lib/DateTime";
 
 export function DeleteUserDialog({
   user,
@@ -11,7 +12,7 @@ export function DeleteUserDialog({
   onOpenChange,
   onSuccess
 }: {
-  user: WithPermission<UserPublicDTO>;
+  user: WithData<UserResponse>;
   open: boolean,
   onOpenChange: (open: boolean) => void,
   onSuccess: () => void;
@@ -42,7 +43,7 @@ export function DeleteUserDialog({
                     {user.data.email}{user.data.phone ? ` • ${user.data.phone}` : ""}
                   </div>
                   <div className="text-sm text-muted-foreground">
-                    Ngày tạo: {new Date(user.data.createdAt).toLocaleDateString("vi-VN")}
+                    Ngày tạo: {formatDate(user.data.createdAt)}
                   </div>
                   {user.data.studyPlace && (
                     <div className="text-sm text-muted-foreground">

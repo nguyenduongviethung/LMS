@@ -1,8 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+// Prisma schema for the LMS persistence model.
+// Database connection configuration is supplied by prisma.config.ts.
 
 generator client {
     provider = "prisma-client-js"
@@ -12,29 +9,9 @@ datasource db {
     provider = "postgresql"
 }
 
-model User {
-    userId          Int           @id @default(autoincrement())
-    name            String
-    email           String        @unique
-    phone           String
-    password        String
-    birthDate       DateTime?
-    studyPlace      String
-    workPlace       String
-    status          UserStatus    @default(ACTIVE)
-    role            UserRole      @default(USER)
-    refreshToken    String?
-    otp             String?
-    createdAt       DateTime      @default(now())
-    updatedAt       DateTime      @updatedAt
-    deletedAt       DateTime?
-    userClasses     UserClass[]
-    studentReviews  Review[]      @relation("StudentReview")
-    reviewerReviews Review[]      @relation("ReviewerReview")
-    tuitions        Tuition[]
-    attendances     Attendance[]
-    taskResults     TaskResult[]
-    userPrograms    UserProgram[]
+enum UserStatus {
+    ACTIVE
+    SUSPENDED
 }
 
 enum UserRole {
@@ -42,14 +19,52 @@ enum UserRole {
     USER
 }
 
-enum UserStatus {
+enum UserClassRole {
+    STUDENT
+    TEACHER
+    TEACHER_ASSISTANT
+}
+
+enum UserClassStatus {
     ACTIVE
-    INACTIVE
     SUSPENDED
 }
 
+model User {
+    userId            String        @id @default(uuid()) @db.Uuid
+    name              String
+    email             String        @unique
+    phone             String
+    password          String
+    avatarKey         String?
+    avatarContentType String?
+    birthDate         DateTime?
+    studyPlace        String
+    workPlace         String
+    role              UserRole      @default(USER)
+    status            UserStatus    @default(ACTIVE)
+    refreshToken      String?
+    otp               String?
+    createdAt         DateTime      @default(now())
+    updatedAt         DateTime      @updatedAt
+    deletedAt         DateTime?
+    userClasses       UserClass[]
+    studentReviews    Review[]      @relation("StudentReview")
+    reviewerReviews   Review[]      @relation("ReviewerReview")
+    tuitions          Tuition[]
+    userPrograms      UserProgram[]
+
+    @@index([status, deletedAt])
+    @@index([role, status, deletedAt])
+}
+
+enum ClassStatus {
+    OPEN
+    CLOSED
+}
+
 model Class {
-    classId        Int         @id @default(autoincrement())
+    classId        String      @id @default(uuid()) @db.Uuid
     status         ClassStatus @default(OPEN)
     name           String
     description    String
@@ -62,65 +77,47 @@ model Class {
     tuitions       Tuition[]
     schedules      Schedule[]
     sessions       Session[]
-}
 
-enum ClassStatus {
-    OPEN
-    CLOSED
-    ARCHIVED
+    @@index([status, deletedAt])
 }
 
 model UserClass {
-    userClassId Int           @id @default(autoincrement())
-    userId      Int
-    user        User          @relation(fields: [userId], references: [userId])
-    classId     Int
-    class       Class         @relation(fields: [classId], references: [classId])
-    role        UserClassRole @default(STUDENT)
-    enrolledAt  DateTime      @default(now())
-    createdAt   DateTime      @default(now())
-    updatedAt   DateTime      @updatedAt
-    deletedAt   DateTime?
-}
+    userClassId        String           @id @default(uuid()) @db.Uuid
+    userId             String           @db.Uuid
+    user               User             @relation(fields: [userId], references: [userId])
+    classId            String           @db.Uuid
+    class              Class            @relation(fields: [classId], references: [classId])
+    role               UserClassRole
+    status             UserClassStatus  @default(ACTIVE)
+    enrolledAt         DateTime         @default(now())
+    createdAt          DateTime         @default(now())
+    updatedAt          DateTime         @updatedAt
+    deletedAt          DateTime?
+    attendances        Attendance[]
+    taskResults        TaskResult[]
+    supportAttendances SessionSupport[]
 
-enum UserClassRole {
-    STUDENT
-    TEACHER
-    TEACHER_ASSISTANT
+    @@unique([userId, classId])
+    @@index([classId, status, role, enrolledAt])
+    @@index([userId, status])
+    @@index([userId, role, status])
 }
 
 model Review {
-    reviewId      Int    @default(autoincrement())
-    studentId     Int
-    student       User   @relation("StudentReview", fields: [studentId], references: [userId])
-    reviewerId    Int
-    reviewer      User   @relation("ReviewerReview", fields: [reviewerId], references: [userId])
-    classId       Int
-    class         Class  @relation(fields: [classId], references: [classId])
-    month         Int
-    year          Int
-    goodAttitude  String
-    badAttitude   String
-    goodSkills    String
-    badSkills     String
-    goodKnowledge String
-    badKnowledge  String
+    reviewId   String    @id @default(uuid()) @db.Uuid
+    studentId  String    @db.Uuid
+    student    User      @relation("StudentReview", fields: [studentId], references: [userId])
+    reviewerId String    @db.Uuid
+    reviewer   User      @relation("ReviewerReview", fields: [reviewerId], references: [userId])
+    classId    String    @db.Uuid
+    class      Class     @relation(fields: [classId], references: [classId])
+    content    String
+    createdAt  DateTime  @default(now())
+    updatedAt  DateTime  @updatedAt
+    deletedAt  DateTime?
 
-    @@id([studentId, classId, reviewerId, month, year])
-}
-
-model Tuition {
-    tuitionId Int           @default(autoincrement())
-    userId    Int
-    user      User          @relation(fields: [userId], references: [userId])
-    classId   Int
-    class     Class         @relation(fields: [classId], references: [classId])
-    status    TuitionStatus @default(UNPAID)
-    month     Int
-    year      Int
-    amount    Float
-
-    @@id([userId, classId, month, year])
+    @@index([studentId, classId, createdAt])
+    @@index([reviewerId, classId])
 }
 
 enum TuitionStatus {
@@ -129,43 +126,49 @@ enum TuitionStatus {
     PENDING
 }
 
+model Tuition {
+    userId  String        @db.Uuid
+    user    User          @relation(fields: [userId], references: [userId])
+    classId String        @db.Uuid
+    class   Class         @relation(fields: [classId], references: [classId])
+    status  TuitionStatus @default(UNPAID)
+    month   Int
+    year    Int
+    amount  Float
+
+    @@id([userId, classId, month, year])
+}
+
 model Schedule {
-    scheduleId Int    @id @default(autoincrement())
-    classId    Int
+    scheduleId String @id @default(uuid()) @db.Uuid
+    classId    String @db.Uuid
     class      Class  @relation(fields: [classId], references: [classId])
     weekday    Int
     startTime  String
     duration   Int
+
+    @@index([classId])
 }
 
 model Session {
-    sessionId         Int              @id @default(autoincrement())
-    templateSessionId Int?
-    templateSession   TemplateSession? @relation(fields: [templateSessionId], references: [templateSessionId])
-    classId           Int
-    class             Class            @relation(fields: [classId], references: [classId])
-    name              String
-    description       String
-    startTime         DateTime?
-    duration          Int?
-    createdAt         DateTime         @default(now())
-    updatedAt         DateTime         @updatedAt
-    deletedAt         DateTime?
-    attendances       Attendance[]
-    sessionContents   SessionContent[]
-}
+    sessionId          String           @id @default(uuid()) @db.Uuid
+    templateSessionId  String?          @db.Uuid
+    templateSession    TemplateSession? @relation(fields: [templateSessionId], references: [templateSessionId])
+    classId            String           @db.Uuid
+    class              Class            @relation(fields: [classId], references: [classId])
+    name               String
+    description        String
+    startTime          DateTime?
+    duration           Int?
+    createdAt          DateTime         @default(now())
+    updatedAt          DateTime         @updatedAt
+    deletedAt          DateTime?
+    attendances        Attendance[]
+    sessionContents    SessionContent[]
+    supportAttendances SessionSupport[]
 
-model Attendance {
-    userId         Int
-    user           User             @relation(fields: [userId], references: [userId])
-    sessionId      Int
-    session        Session          @relation(fields: [sessionId], references: [sessionId])
-    status         AttendanceStatus @default(ABSENT)
-    note           String
-    statusStatusId Int?
-    deletedAt      DateTime?
-
-    @@id([userId, sessionId])
+    @@index([classId])
+    @@index([templateSessionId])
 }
 
 enum AttendanceStatus {
@@ -174,17 +177,30 @@ enum AttendanceStatus {
     NOT_TAKEN
 }
 
-model TaskResult {
-    userId    Int
-    user      User             @relation(fields: [userId], references: [userId])
-    contentId Int
-    content   Content          @relation(fields: [contentId], references: [contentId])
-    status    TaskResultStatus @default(PENDING)
-    score     Float?
-    reviews   String
-    deletedAt DateTime?
+model Attendance {
+    userClassId String           @db.Uuid
+    userClass   UserClass        @relation(fields: [userClassId], references: [userClassId])
+    sessionId   String           @db.Uuid
+    session     Session          @relation(fields: [sessionId], references: [sessionId])
+    status      AttendanceStatus @default(NOT_TAKEN)
+    note        String
+    deletedAt   DateTime?
 
-    @@id([userId, contentId])
+    @@id([userClassId, sessionId])
+    @@index([sessionId])
+}
+
+model SessionSupport {
+    userClassId String           @db.Uuid
+    userClass   UserClass        @relation(fields: [userClassId], references: [userClassId])
+    sessionId   String           @db.Uuid
+    session     Session          @relation(fields: [sessionId], references: [sessionId])
+    status      AttendanceStatus @default(NOT_TAKEN)
+    createdAt   DateTime         @default(now())
+    updatedAt   DateTime         @updatedAt
+
+    @@id([userClassId, sessionId])
+    @@index([sessionId, status])
 }
 
 enum TaskResultStatus {
@@ -194,17 +210,19 @@ enum TaskResultStatus {
     NOT_TAKEN
 }
 
-model Program {
-    programId        Int               @id @default(autoincrement())
-    name             String
-    description      String
-    status           ProgramStatus     @default(DRAFT)
-    createdAt        DateTime          @default(now())
-    updatedAt        DateTime          @updatedAt
-    deletedAt        DateTime?
-    templateSessions TemplateSession[]
-    userPrograms     UserProgram[]
-    statusStatusId   Int?
+model TaskResult {
+    userClassId    String           @db.Uuid
+    userClass      UserClass        @relation(fields: [userClassId], references: [userClassId])
+    sessionId      String           @db.Uuid
+    contentId      String           @db.Uuid
+    sessionContent SessionContent   @relation(fields: [sessionId, contentId], references: [sessionId, contentId])
+    status         TaskResultStatus @default(PENDING)
+    score          Float?
+    reviews        String
+    deletedAt      DateTime?
+
+    @@id([userClassId, sessionId, contentId])
+    @@index([sessionId, contentId])
 }
 
 enum ProgramStatus {
@@ -214,16 +232,16 @@ enum ProgramStatus {
     ARCHIVED
 }
 
-model UserProgram {
-    userProgramId Int             @id @default(autoincrement())
-    userId        Int
-    user          User            @relation(fields: [userId], references: [userId])
-    programId     Int
-    program       Program         @relation(fields: [programId], references: [programId])
-    role          UserProgramRole @default(VIEWER)
-    createdAt     DateTime        @default(now())
-    updatedAt     DateTime        @updatedAt
-    deletedAt     DateTime?
+model Program {
+    programId        String            @id @default(uuid()) @db.Uuid
+    name             String
+    description      String
+    status           ProgramStatus     @default(DRAFT)
+    createdAt        DateTime          @default(now())
+    updatedAt        DateTime          @updatedAt
+    deletedAt        DateTime?
+    templateSessions TemplateSession[]
+    userPrograms     UserProgram[]
 }
 
 enum UserProgramRole {
@@ -232,51 +250,57 @@ enum UserProgramRole {
     VIEWER
 }
 
+model UserProgram {
+    userProgramId String          @id @default(uuid()) @db.Uuid
+    userId        String          @db.Uuid
+    user          User            @relation(fields: [userId], references: [userId])
+    programId     String          @db.Uuid
+    program       Program         @relation(fields: [programId], references: [programId])
+    role          UserProgramRole @default(VIEWER)
+    createdAt     DateTime        @default(now())
+    updatedAt     DateTime        @updatedAt
+    deletedAt     DateTime?
+
+    @@unique([userId, programId])
+    @@index([programId])
+}
+
 model TemplateSession {
-    templateSessionId       Int                      @id @default(autoincrement())
+    templateSessionId       String                   @id @default(uuid()) @db.Uuid
     name                    String
     description             String
-    programId               Int
+    programId               String                   @db.Uuid
     program                 Program                  @relation(fields: [programId], references: [programId])
     createdAt               DateTime                 @default(now())
     updatedAt               DateTime                 @updatedAt
     deletedAt               DateTime?
     sessions                Session[]
     templateSessionContents TemplateSessionContent[]
+
+    @@index([programId])
 }
 
 model SessionContent {
-    sessionId Int
-    session   Session @relation(fields: [sessionId], references: [sessionId])
-    contentId Int
-    content   Content @relation(fields: [contentId], references: [contentId])
+    sessionId   String       @db.Uuid
+    session     Session      @relation(fields: [sessionId], references: [sessionId])
+    contentId   String       @db.Uuid
+    content     Content      @relation(fields: [contentId], references: [contentId])
+    order       Int          @default(0)
+    taskResults TaskResult[]
 
     @@id([sessionId, contentId])
+    @@index([sessionId, order])
+    @@index([contentId])
 }
 
 model TemplateSessionContent {
-    templateSessionId Int
+    templateSessionId String          @db.Uuid
     templateSession   TemplateSession @relation(fields: [templateSessionId], references: [templateSessionId])
-    contentId         Int
+    contentId         String          @db.Uuid
     content           Content         @relation(fields: [contentId], references: [contentId])
 
     @@id([templateSessionId, contentId])
-}
-
-model Content {
-    contentId               Int                      @id @default(autoincrement())
-    name                    String
-    description             String
-    deadline                DateTime?
-    cutoffScore             Float?
-    type                    ContentType              @default(LECTURE_MATERIAL)
-    createdAt               DateTime                 @default(now())
-    updatedAt               DateTime                 @updatedAt
-    deletedAt               DateTime?
-    sessionContents         SessionContent[]
-    templateSessionContents TemplateSessionContent[]
-    taskResults             TaskResult[]
-    contentFiles            ContentFile[]
+    @@index([contentId])
 }
 
 enum ContentType {
@@ -286,8 +310,28 @@ enum ContentType {
     QUIZ
 }
 
+model Content {
+    contentId               String                   @id @default(uuid()) @db.Uuid
+    name                    String
+    description             String
+    deadline                DateTime?
+    requiredScore           Float?
+    type                    ContentType              @default(LECTURE_MATERIAL)
+    createdAt               DateTime                 @default(now())
+    updatedAt               DateTime                 @updatedAt
+    deletedAt               DateTime?
+    sessionContents         SessionContent[]
+    templateSessionContents TemplateSessionContent[]
+    contentFiles            ContentFile[]
+}
+
+enum FileType {
+    FILE
+    LINK
+}
+
 model File {
-    fileId       Int           @id @default(autoincrement())
+    fileId       String        @id @default(uuid()) @db.Uuid
     filename     String
     filetype     FileType
     filepath     String
@@ -297,23 +341,19 @@ model File {
     contentFiles ContentFile[]
 }
 
-enum FileType {
-    FILE
-    LINK
+enum ContentFileRole {
+    LESSON
+    CORRECTION
+    SUBMISSION
 }
 
 model ContentFile {
-    contentId Int
+    contentId String          @db.Uuid
     content   Content         @relation(fields: [contentId], references: [contentId])
-    fileId    Int
+    fileId    String          @db.Uuid
     file      File            @relation(fields: [fileId], references: [fileId])
-    role      ContentFileRole @default(LESSON_FILE)
+    role      ContentFileRole @default(LESSON)
 
     @@id([contentId, fileId])
-}
-
-enum ContentFileRole {
-    LESSON_FILE
-    CORRECTION_FILE
-    SUBMISSION_LINK
+    @@index([fileId])
 }

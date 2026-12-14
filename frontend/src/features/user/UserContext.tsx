@@ -4,10 +4,13 @@ import React, {
   useState,
   ReactNode,
 } from 'react';
-import { UserPublicDTO, CreateUserDTO, UpdateUserDTO } from '@shared/src/types/user.types';
-import { WithPermission } from '@shared/src/types/permission.types';
+import { UserResponse } from "@shared/src/dto/getUser/getUserResponse";
+import { CreateUserRequest } from "@shared/src/dto/createUser/createUserRequest";
+import { UpdateUserRequest } from "@shared/src/dto/updateUser/updateUserRequest";
+import { asWithData, unwrapData, WithData } from '../../lib/entityTypes';
 import { api } from '../../lib/axios';
 import { handleApiError } from '@/lib/handleApiError';
+import { UserStatus } from '@shared/src/enums/user.enum';
 
 /* ================================
    Context Type
@@ -15,14 +18,15 @@ import { handleApiError } from '@/lib/handleApiError';
 
 interface UserContextType {
   /* ===== Users ===== */
-  users: WithPermission<UserPublicDTO>[];
-  currentUser: WithPermission<UserPublicDTO> | null;
+  users: WithData<UserResponse>[];
+  currentUser: WithData<UserResponse> | null;
 
   fetchUsers: () => Promise<void>;
-  fetchUser: (userId: number) => Promise<void>
-  addUser: (user: CreateUserDTO) => Promise<void>;
-  updateUser: (userId: number, user: UpdateUserDTO) => Promise<void>;
-  deleteUser: (userId: number) => Promise<void>;
+  fetchUser: (userId: string | number) => Promise<void>
+  addUser: (user: CreateUserRequest) => Promise<void>;
+  updateUser: (userId: string | number, user: UpdateUserRequest) => Promise<void>;
+  deleteUser: (userId: string | number) => Promise<void>;
+  updateStatus: (userId: string | number, status: UserStatus) => Promise<void>;
 
 }
 
@@ -61,8 +65,8 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
      State
   ====================== */
 
-  const [users, setUsers] = useState<WithPermission<UserPublicDTO>[]>([]);
-  const [currentUser, setCurrentUser] = useState<WithPermission<UserPublicDTO> | null>(null);
+  const [users, setUsers] = useState<WithData<UserResponse>[]>([]);
+  const [currentUser, setCurrentUser] = useState<WithData<UserResponse> | null>(null);
 
   /* ======================
      Users API handlers
@@ -70,51 +74,54 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
 
   const fetchUsers = async () => {
     try {
-      const res = await api.get<WithPermission<UserPublicDTO>[]>('/users');
-      setUsers(res.data.map(user => ({
-        data: convertUserDate(user.data),
-        permission: user.permission,
-      })));
+      const res = await api.get<Array<UserResponse | WithData<UserResponse>>>('/users');
+      setUsers(res.data.map(user => asWithData(convertUserDate(unwrapData(user)))));
     } catch (error) {
       handleApiError(error);
       throw error;
     }
   };
 
-  const fetchUser = async (userId: number) => {
+  const fetchUser = async (userId: string | number) => {
     try {
-      const res = await api.get<WithPermission<UserPublicDTO>>(`/users/${userId}`);
-      setCurrentUser(res.data ? {
-        data: convertUserDate(res.data.data),
-        permission: res.data.permission,
-      } : null);
+      const res = await api.get<UserResponse | WithData<UserResponse>>(`/users/${userId}`);
+      setCurrentUser(res.data ? asWithData(convertUserDate(unwrapData(res.data))) : null);
     } catch (error) {
       handleApiError(error);
       throw error;
     }
   }
 
-  const addUser = async (user: CreateUserDTO) => {
+  const addUser = async (user: CreateUserRequest) => {
     try {
-      await api.post<UserPublicDTO>('/users', user);
+      await api.post<UserResponse>('/users', user);
     } catch (error) {
       handleApiError(error);
       throw error;
     }
   };
 
-  const updateUser = async (userId: number, userData: UpdateUserDTO) => {
+  const updateUser = async (userId: string | number, userData: UpdateUserRequest) => {
     try {
-      await api.put<UserPublicDTO>(`/users/${userId}`, userData);
+      await api.put<UserResponse>(`/users/${userId}`, userData);
     } catch (error) {
       handleApiError(error);
       throw error;
     }
   };
 
-  const deleteUser = async (userId: number) => {
+  const deleteUser = async (userId: string | number) => {
     try {
       await api.delete(`/users/${userId}`);
+    } catch (error) {
+      handleApiError(error);
+      throw error;
+    }
+  };
+
+  const updateStatus = async (userId: string | number, status: UserStatus) => {
+    try {
+      await api.patch<UserResponse>(`/users/${userId}/status`, { status });
     } catch (error) {
       handleApiError(error);
       throw error;
@@ -134,6 +141,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({
     addUser,
     updateUser,
     deleteUser,
+    updateStatus,
   };
 
   return (

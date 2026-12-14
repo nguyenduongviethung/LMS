@@ -7,7 +7,11 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/:userClassId', userClassController.getUserClass);
+router.get('/:userClassId/dashboard', userClassController.getDashboard);
+router.get('/:userClassId/dashboard/export', userClassController.exportStudentDashboard);
+router.put('/:userClassId/reviews/:reviewId', userClassController.updateStudentReview);
 router.get('/:userClassId/attendance', userClassController.getAttendance);
+router.put('/:userClassId/sessions/:sessionId/support', userClassController.updateSessionSupport);
 router.post('/', userClassController.createUserClass);
 router.put('/:userClassId', userClassController.updateUserClass);
 router.delete('/:userClassId', userClassController.deleteUserClass);

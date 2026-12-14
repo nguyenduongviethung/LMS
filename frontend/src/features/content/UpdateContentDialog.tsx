@@ -1,9 +1,11 @@
 import React, { useState } from "react"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "../../ui/dialog"
-import { ContentPublicDTO, UpdateContentDTO } from "@shared/src/types/content.types"
+import { ContentResponse } from "@shared/src/dto/getContent/getContentResponse";
+import { UpdateContentRequest } from "@shared/src/dto/updateContent/updateContentRequest";
 import { useContent } from "./ContentContext"
 import { Label } from "../../ui/label"
 import { Input } from "../../ui/input"
+import { Textarea } from "../../ui/textarea"
 import { Button } from "../../ui/button"
 import { toast } from "sonner"
 import { FileUploadManager } from "../file/FileUploadManager"
@@ -12,27 +14,27 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from ".
 import { ContentTypeBadge } from "./ContentBadge"
 import { ContentType } from "@shared/src/enums/content.enum"
 import { toDatetimeLocal } from "../../lib/DateTime"
-import { WithPermission } from "@shared/src/types/permission.types"
+import { WithData } from "../../lib/entityTypes"
 import { useFile } from "../file/FileContext"
 
 /* =======================
    1. Hook: form logic
    ======================= */
-function useUpdateContentForm(content: ContentPublicDTO, onSuccess: () => void) {
+function useUpdateContentForm(content: ContentResponse, onSuccess: () => void) {
   const { updateContent } = useContent();
   const { addFile, addLink, openFile } = useFile();
-  const [formData, setFormData] = useState<UpdateContentDTO>({
+  const [formData, setFormData] = useState<UpdateContentRequest>({
     name: content.name,
     description: content.description,
     deadline: content.deadline,
-    cutoffScore: content.cutoffScore,
+    requiredScore: content.requiredScore,
     type: content.type,
     contentFiles: content.contentFiles
   })
 
   const handleChange =
-    <K extends keyof UpdateContentDTO>(key: K) =>
-      (value: UpdateContentDTO[K]) => {
+    <K extends keyof UpdateContentRequest>(key: K) =>
+      (value: UpdateContentRequest[K]) => {
         setFormData(prev => ({ ...prev, [key]: value }))
       }
 
@@ -65,10 +67,10 @@ function useUpdateContentForm(content: ContentPublicDTO, onSuccess: () => void) 
     }));
   };
 
-  const handleRemoveFile = async (fileId: number) => {
+  const handleRemoveFile = async (fileId: string) => {
     setFormData(prev => ({
       ...prev,
-      contentFiles: formData.contentFiles.filter(contentFile => contentFile.file.fileId != fileId)
+      contentFiles: prev.contentFiles.filter(contentFile => contentFile.file.fileId !== fileId)
     }));
   };
 
@@ -102,7 +104,7 @@ function UpdateContentForm({
   onSuccess,
   onCancel
 }: {
-  content: ContentPublicDTO
+  content: ContentResponse
   onSuccess: () => void,
   onCancel: () => void
 }) {
@@ -111,28 +113,18 @@ function UpdateContentForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-      <div className="flex-1 min-h-0 overflow-y-auto pr-2">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="col-span-2">
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
+          <div className="space-y-2">
             <Label htmlFor="name">Tiêu đề</Label>
             <Input
               id="name"
               value={formData.name}
               onChange={e => handleChange("name")(e.target.value)}
-              className="col-span-2"
               autoComplete="off"
             />
           </div>
-          <div className="col-span-2">
-            <Label htmlFor="description">Mô tả nội dung</Label>
-            <Input
-              id="description"
-              value={formData.description}
-              onChange={e => handleChange("description")(e.target.value)}
-              className="col-span-2"
-            />
-          </div>
-          <div className="col-span-2">
+          <div className="space-y-2">
             <Label htmlFor="type">Loại nội dung</Label>
             <Select
               name="type"
@@ -153,65 +145,72 @@ function UpdateContentForm({
               </SelectContent>
             </Select>
           </div>
-          {formData.type != ContentType.LECTURE_MATERIAL && <div className="col-span-2">
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="description">Mô tả nội dung</Label>
+            <Textarea
+              id="description"
+              value={formData.description}
+              onChange={e => handleChange("description")(e.target.value)}
+              rows={3}
+            />
+          </div>
+          {formData.type != ContentType.LECTURE_MATERIAL && <div className="space-y-2">
             <Label htmlFor="deadline">Hạn nộp</Label>
             <Input
               id="deadline"
               type="datetime-local"
               value={toDatetimeLocal(formData.deadline)}
               onChange={e => handleChange("deadline")(e.target.value ? new Date(e.target.value) : null)}
-              className="col-span-2"
             />
           </div>}
-          {formData.type != ContentType.LECTURE_MATERIAL && <div className="col-span-2">
-            <Label htmlFor="cutoffScore">Điểm chuẩn</Label>
+          {formData.type != ContentType.LECTURE_MATERIAL && <div className="space-y-2">
+            <Label htmlFor="requiredScore">Điểm yêu cầu</Label>
             <Input
-              id="cutoffScore"
-              value={formData.cutoffScore?.toString() ?? ""}
-              onChange={e => handleChange("cutoffScore")(e.target.value ? Number(e.target.value) ?? null : null)}
-              className="col-span-2"
+              id="requiredScore"
+              value={formData.requiredScore?.toString() ?? ""}
+              onChange={e => handleChange("requiredScore")(e.target.value ? Number(e.target.value) ?? null : null)}
             />
           </div>}
-          <div className="col-span-2">
+          <div className="space-y-2 sm:col-span-2">
             <FileUploadManager
-              label="📚 File bài học"
-              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.LESSON_FILE).map(contentFile => contentFile.file)}
-              placeholder="Tên file bài học (VD: Slide bài giảng.pdf)"
-              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.LESSON_FILE)}
-              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.LESSON_FILE)}
+              label="📚 Bài học"
+              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.LESSON).map(contentFile => contentFile.file)}
+              placeholder="Tên tài liệu bài học"
+              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.LESSON)}
+              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.LESSON)}
               onOpenFile={handleOpenFile}
-              onRemoveFile={async (fileId: number) => handleRemoveFile(fileId)}
+              onRemoveFile={async (fileId: string) => handleRemoveFile(fileId)}
             />
           </div>
-          <div className="col-span-2">
+          <div className="space-y-2 sm:col-span-2">
             <FileUploadManager
-              label="✅ File bài chữa"
-              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.CORRECTION_FILE).map(contentFile => contentFile.file)}
-              placeholder="Tên file bài chữa (VD: Đáp án bài tập.pdf)"
-              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.CORRECTION_FILE)}
-              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.CORRECTION_FILE)}
+              label="✅ Bài chữa"
+              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.CORRECTION).map(contentFile => contentFile.file)}
+              placeholder="Tên tài liệu bài chữa"
+              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.CORRECTION)}
+              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.CORRECTION)}
               onOpenFile={handleOpenFile}
-              onRemoveFile={async (fileId: number) => handleRemoveFile(fileId)}
+              onRemoveFile={async (fileId: string) => handleRemoveFile(fileId)}
             />
           </div>
-          <div className="col-span-2">
+          <div className="space-y-2 sm:col-span-2">
             <FileUploadManager
-              label="🔗 Link nộp bài"
-              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.SUBMISSION_LINK).map(contentFile => contentFile.file)}
-              placeholder="Link Google Form, Google Drive, hoặc nền tảng nộp bài khác"
-              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.SUBMISSION_LINK)}
-              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.SUBMISSION_LINK)}
+              label="🔗 Nộp bài"
+              files={formData.contentFiles.filter(contentFile => contentFile.role === ContentFileRole.SUBMISSION).map(contentFile => contentFile.file)}
+              placeholder="Tên tài nguyên nộp bài"
+              onUploadFile={async (file: File) => handleUploadFile(file, ContentFileRole.SUBMISSION)}
+              onAddLink={async ({ name, url }) => handleAddLink({ name, url }, ContentFileRole.SUBMISSION)}
               onOpenFile={handleOpenFile}
-              onRemoveFile={async (fileId: number) => handleRemoveFile(fileId)}
+              onRemoveFile={async (fileId: string) => handleRemoveFile(fileId)}
             />
           </div>
         </div>
       </div>
-      <DialogFooter>
+      <DialogFooter className="border-t px-6 py-4">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy bỏ
         </Button>
-        <Button type="submit">Lưu</Button>
+        <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">Lưu</Button>
       </DialogFooter>
     </form>
 
@@ -230,12 +229,12 @@ export function UpdateContentDialog({
   open: boolean,
   onOpenChange: (open: boolean) => void,
   onSuccess: () => void,
-  content: WithPermission<ContentPublicDTO>
+  content: WithData<ContentResponse>
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] flex flex-col overflow-hidden">
-        <DialogHeader>
+      <DialogContent className="max-h-[90vh] gap-0 p-0 flex flex-col overflow-hidden sm:max-w-2xl">
+        <DialogHeader className="border-b p-6">
           <DialogTitle>Cập nhật thông tin nội dung</DialogTitle>
           <DialogDescription>
             Cập nhật thông tin nội dung {content.data.name}.

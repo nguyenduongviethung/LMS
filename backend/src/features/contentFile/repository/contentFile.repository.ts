@@ -1,16 +1,18 @@
 import { prisma } from "../../../database/client";
 import { contentFilePublicSelect } from "./contentFile.select";
-import { ContentFilePublicDTO, CreateContentFileDTO, UpdateContentFileDTO } from "@shared/src/types/contentFile.types";
+import { ContentFileResponse } from "@shared/src/dto/getContentFile/getContentFileResponse";
+import { CreateContentFileRequest } from "@shared/src/dto/createContentFile/createContentFileRequest";
+import { UpdateContentFileRequest } from "@shared/src/dto/updateContentFile/updateContentFileRequest";
 
 export const contentFileRepository = {
-  async create(data: CreateContentFileDTO): Promise<ContentFilePublicDTO> {
+  async create(data: CreateContentFileRequest): Promise<ContentFileResponse> {
     return prisma.contentFile.create({
       data,
       select: contentFilePublicSelect
     });
   },
 
-  async update(data: UpdateContentFileDTO): Promise<ContentFilePublicDTO> {
+  async update(data: UpdateContentFileRequest): Promise<ContentFileResponse> {
     return prisma.contentFile.update({
       where: {
         contentId_fileId: {
@@ -23,7 +25,7 @@ export const contentFileRepository = {
     });
   },
 
-  async delete(contentId: number, fileId: number): Promise<void> {
+  async delete(contentId: string, fileId: string): Promise<void> {
     await prisma.contentFile.delete({
       where: {
         contentId_fileId: {
@@ -34,7 +36,7 @@ export const contentFileRepository = {
     });
   },
 
-  async deleteByContentId(contentId: number): Promise<number> {
+  async deleteByContentId(contentId: string): Promise<number> {
     return prisma.contentFile.deleteMany({
       where: { contentId }
     }).then(deleteResult => deleteResult.count);

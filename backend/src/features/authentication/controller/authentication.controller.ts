@@ -1,80 +1,49 @@
 import { Request, Response } from 'express';
 import { AuthenticationService } from '../service/authentication.service';
-import { CreateUserDTO } from '@shared/src/types/user.types';
-import { JwtUtil } from '../../../common/utils/jwt.util';
-import { PermissionDTO, UserPermissionDTO } from '@shared/src/types/permission.types';
-import { UserPolicy } from '@/policies/user.policy';
-import { ClassPolicy } from '@/policies/class.policy';
-import { ContentPolicy } from '@/policies/content.policy';
-import { FilePolicy } from '@/policies/file.policy';
-import { SessionPolicy } from '@/policies/session.policy';
-
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
+import { z } from 'zod';
+import { BadRequestError } from '@/common/errors/BadRequestError';
+import { UnauthorizedError } from '@/common/errors/UnauthorizedError';
+import { loginRequestSchema, LoginRequest } from '@shared/src/dto/login/loginRequest';
+import { refreshTokenRequestSchema } from '@shared/src/dto/refreshToken/refreshTokenRequest';
+import { JwtUtil } from '@/common/utils/jwt.util';
 
 export interface LogoutRequest {
-  userId: number;
+  userId: string;
 }
 
-interface RefreshTokenRequest {
-  refreshToken: string;
-}
+const refreshCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'strict' as const,
+  path: '/',
+  maxAge: JwtUtil.refreshTokenCookieMaxAgeMs(),
+});
 
 export const AuthenticationController = {
   async login(req: Request<{}, {}, LoginRequest>, res: Response) {
-    const { accessToken, refreshToken } = await AuthenticationService.login(req.body);
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "strict",
-      path: "/"
-    });
-
-    const user = JwtUtil.verifyAccessToken(accessToken);
-
-    return res.json({ accessToken, user });
+    const parsed = loginRequestSchema.safeParse(req.body);
+    if (!parsed.success) throw new BadRequestError(parsed.error.message);
+    const result = await AuthenticationService.login(parsed.data);
+    res.cookie("refreshToken", result.refreshToken, refreshCookieOptions());
+    return res.json({ accessToken: result.accessToken, user: result.user });
   },
 
   async me(req: Request, res: Response) {
     return res.json(req.user);
   },
-
-  async getPermissions(req: Request, res: Response) {
-    const result: UserPermissionDTO = {
-      user: {
-        create: await UserPolicy.create(req.user!)
-      },
-      class: {
-        create: await ClassPolicy.create(req.user!),
-        delete: await ClassPolicy.delete(req.user!),
-      },
-      session: {
-        create: await SessionPolicy.create(req.user!),
-      },
-      content: {
-        create: await ContentPolicy.create(req.user!)
-      },
-      file: {
-        create: await FilePolicy.create(req.user!)
-      }
-    }
-    res.json(result);
-  },
-
-  async register(req: Request<{}, {}, CreateUserDTO>, res: Response) {
-    const result = await AuthenticationService.register(req.user!, req.body);
-    return res.json(result);
-  },
-
-  async refreshToken(req: Request<{}, {}, RefreshTokenRequest>, res: Response) {
-    const result = await AuthenticationService.refreshToken(req.cookies.refreshToken);
-    return res.json(result);
+  async refreshToken(req: Request, res: Response) {
+    const parsed = refreshTokenRequestSchema.shape.refreshToken.safeParse(req.cookies.refreshToken);
+    if (!parsed.success) throw new UnauthorizedError("Refresh token is missing");
+    const result = await AuthenticationService.refreshToken(parsed.data);
+    res.cookie("refreshToken", result.refreshToken, refreshCookieOptions());
+    return res.json({ accessToken: result.accessToken });
   },
 
   async logout(req: Request<{}, {}, {}>, res: Response) {
+    if (!req.user) throw new UnauthorizedError();
     await AuthenticationService.logout({ userId: req.user!.userId });
+    const { maxAge: _maxAge, ...cookieOptions } = refreshCookieOptions();
+    res.clearCookie("refreshToken", cookieOptions);
     return res.json({ message: "Logged out" });
   },
 };

@@ -6,7 +6,7 @@ export const contentPublicSelect = Prisma.validator<Prisma.ContentSelect>()({
   name: true,
   description: true,
   deadline: true,
-  cutoffScore: true,
+  requiredScore: true,
   type: true,
   createdAt: true,
   updatedAt: true,

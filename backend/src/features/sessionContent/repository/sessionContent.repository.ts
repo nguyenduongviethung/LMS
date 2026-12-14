@@ -1,9 +1,10 @@
 import { prisma } from "../../../database/client";
 import { sessionContentPublicSelect } from "./sessionContent.select";
-import { CreateSessionContentDTO, SessionContentPublicDTO } from "@shared/src/types/sessionContent.types";
+import { CreateSessionContentRequest } from "@shared/src/dto/createSessionContent/createSessionContentRequest";
+import { SessionContentResponse } from "@shared/src/dto/getSessionContent/getSessionContentResponse";
 
 export const SessionContentRepository = {
-  async findBySessionIdAndContentId(sessionId: number, contentId: number): Promise<SessionContentPublicDTO | null> {
+  async findBySessionIdAndContentId(sessionId: string, contentId: string): Promise<SessionContentResponse | null> {
     return prisma.sessionContent.findFirst({
       where: {
         sessionId,
@@ -13,14 +14,20 @@ export const SessionContentRepository = {
     })
   },
 
-  async create(data: CreateSessionContentDTO): Promise<SessionContentPublicDTO> {
-    return prisma.sessionContent.create({
-      data,
-      select: sessionContentPublicSelect
+  async create(data: CreateSessionContentRequest): Promise<SessionContentResponse> {
+    return prisma.$transaction(async transaction => {
+      const latest = await transaction.sessionContent.aggregate({
+        where: { sessionId: data.sessionId },
+        _max: { order: true },
+      });
+      return transaction.sessionContent.create({
+        data: { ...data, order: (latest._max.order ?? -1) + 1 },
+        select: sessionContentPublicSelect,
+      });
     });
   },
 
-  async delete(sessionId: number, contentId: number): Promise<void> {
+  async delete(sessionId: string, contentId: string): Promise<void> {
     await prisma.sessionContent.delete({
       where: {
         sessionId_contentId: {
@@ -31,7 +38,7 @@ export const SessionContentRepository = {
     });
   },
 
-  async deleteBySessionIds(sessionIds: number[]): Promise<number> {
+  async deleteBySessionIds(sessionIds: string[]): Promise<number> {
     return prisma.sessionContent.deleteMany({
       where: {
         sessionId: { in: sessionIds }

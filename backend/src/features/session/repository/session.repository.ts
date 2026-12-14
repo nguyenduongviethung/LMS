@@ -1,9 +1,11 @@
 import { NotFoundError } from "@/common/errors/NotFoundError";
 import { prisma } from "../../../database/client";
 import { sessionPublicSelect } from "./session.select";
-import { SessionPublicDTO, CreateSessionDTO, UpdateSessionDTO } from "@shared/src/types/session.types";
+import { SessionResponse } from "@shared/src/dto/getSession/getSessionResponse";
+import { CreateSessionRequest } from "@shared/src/dto/createSession/createSessionRequest";
+import { UpdateSessionRequest } from "@shared/src/dto/updateSession/updateSessionRequest";
 
-function mapSessionToDTO(session: any): SessionPublicDTO {
+function mapSessionToDTO(session: any): SessionResponse {
   return {
     sessionId: session.sessionId,
     name: session.name,
@@ -25,7 +27,7 @@ function mapSessionToDTO(session: any): SessionPublicDTO {
 
 
 export const SessionRepository = {
-  async findByIds(sessionIds: number[]): Promise<SessionPublicDTO[]> {
+  async findByIds(sessionIds: string[]): Promise<SessionResponse[]> {
     return prisma.session.findMany({
       where: {
         sessionId: { in: sessionIds },
@@ -38,7 +40,7 @@ export const SessionRepository = {
     }));
   },
 
-  async findById(sessionId: number): Promise<SessionPublicDTO | null> {
+  async findById(sessionId: string): Promise<SessionResponse | null> {
     const session = await prisma.session.findFirst({
       where: {
         sessionId,
@@ -49,7 +51,7 @@ export const SessionRepository = {
     return session ? mapSessionToDTO(session) : null;
   },
 
-  async findByClassId(classId: number): Promise<SessionPublicDTO[]> {
+  async findByClassId(classId: string): Promise<SessionResponse[]> {
     return prisma.session.findMany({
       where: {
         deletedAt: null,
@@ -59,7 +61,7 @@ export const SessionRepository = {
     }).then(sessions => sessions.map(mapSessionToDTO));
   },
 
-  async findByContentId(contentId: number): Promise<SessionPublicDTO[]> {
+  async findByContentId(contentId: string): Promise<SessionResponse[]> {
     return prisma.session.findMany({
       where: {
         deletedAt: null,
@@ -73,22 +75,24 @@ export const SessionRepository = {
     }).then(sessions => sessions.map(mapSessionToDTO));
   },
 
-  async createSesion(data: CreateSessionDTO): Promise<SessionPublicDTO> {
+  async createSesion(data: CreateSessionRequest): Promise<SessionResponse> {
+    const { templateSessionId, ...rest } = data;
     return prisma.session.create({
-      data,
+      data: { ...rest, templateSessionId: templateSessionId ?? null },
       select: sessionPublicSelect,
     }).then(mapSessionToDTO);
   },
 
-  async updateSession(sessionId: number, data: UpdateSessionDTO): Promise<SessionPublicDTO> {
+  async updateSession(sessionId: string, data: UpdateSessionRequest): Promise<SessionResponse> {
+    const { templateSessionId, ...rest } = data;
     return prisma.session.update({
       where: { sessionId },
-      data,
+      data: { ...rest, ...(templateSessionId !== undefined ? { templateSessionId } : {}) },
       select: sessionPublicSelect
     }).then(mapSessionToDTO);
   },
 
-  async deleteSession(sessionId: number): Promise<SessionPublicDTO> {
+  async deleteSession(sessionId: string): Promise<SessionResponse> {
     return prisma.session.update({
       where: { sessionId },
       data: { deletedAt: new Date() },

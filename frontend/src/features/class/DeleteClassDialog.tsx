@@ -1,5 +1,6 @@
-import { ClassPublicDTO } from "@shared/src/types/class.types";
-import { WithPermission } from "@shared/src/types/permission.types";
+import { ClassResponse } from "@shared/src/dto/getClass/getClassResponse";
+import { WithData } from "../../lib/entityTypes";
+import { formatDate } from "../../lib/DateTime";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogCancel, AlertDialogAction } from "../../ui/alert-dialog";
 import { useClass } from "./ClassContext";
 import { toast } from "sonner";
@@ -11,7 +12,7 @@ export function DeleteClassDialog({
   onOpenChange,
   onSuccess
 }: {
-  cls: WithPermission<ClassPublicDTO>,
+  cls: WithData<ClassResponse>,
   open: boolean,
   onOpenChange: (open: boolean) => void,
   onSuccess: () => void;
@@ -41,10 +42,10 @@ export function DeleteClassDialog({
                     Mô tả: {cls.data.description}
                   </div>}
                   <div className="text-sm text-muted-foreground">
-                    Ngày tạo: {cls.data.createdAt.toLocaleDateString('vi-VN')}
+                    Ngày tạo: {formatDate(cls.data.createdAt)}
                   </div>
                   <div className="text-sm text-muted-foreground">
-                    Cập nhật lần cuối: {cls.data.updatedAt.toLocaleDateString('vi-VN')}
+                    Cập nhật lần cuối: {formatDate(cls.data.updatedAt)}
                   </div>
                 </div>
               </div>

@@ -1,25 +1,11 @@
 import { SessionRepository } from "../repository/session.repository";
-import { ForbiddenError } from "../../../common/errors/ForbiddenError";
 import { NotFoundError } from "../../../common/errors/NotFoundError";
-import { SessionPublicDTO, CreateSessionDTO, UpdateSessionDTO } from "@shared/src/types/session.types";
-import { WithPermission } from "@shared/src/types/permission.types";
-import { UserIdentity } from "@shared/src/types/user.types";
-import { SessionPolicy } from "@/policies/session.policy";
-
-const addPermissions = async <T extends SessionPublicDTO>(currentUser: UserIdentity, session: T): Promise<WithPermission<T>> => {
-  return {
-    data: session,
-    permission: {
-      canUpdate: await SessionPolicy.manage(currentUser, session.sessionId),
-      canDelete: await SessionPolicy.manage(currentUser, session.sessionId),
-      canGet: await SessionPolicy.get(currentUser, session.sessionId),
-      canManageAttendance: await SessionPolicy.manageAttendance(currentUser, session.sessionId),
-    }
-  };
-};
+import { SessionResponse } from "@shared/src/dto/getSession/getSessionResponse";
+import { CreateSessionRequest } from "@shared/src/dto/createSession/createSessionRequest";
+import { UpdateSessionRequest } from "@shared/src/dto/updateSession/updateSessionRequest";
 
 export const SessionService = {
-  async getByIdRaw(sessionId: number): Promise<SessionPublicDTO> {
+  async getByIdRaw(sessionId: string): Promise<SessionResponse> {
     const session = await SessionRepository.findById(sessionId);
     if (!session) {
       throw new NotFoundError("SESSION.NOT_FOUND");
@@ -27,50 +13,31 @@ export const SessionService = {
     return session;
   },
 
-  async getById(currentUser: UserIdentity, sessionId: number): Promise<WithPermission<SessionPublicDTO>> {
-    if (!await SessionPolicy.get(currentUser, sessionId)) {
-      throw new ForbiddenError("SESSION.FORBIDDEN_GET");
-    }
+  async getById(sessionId: string): Promise<SessionResponse> {
     const session = await SessionRepository.findById(sessionId);
     if (!session) {
       throw new NotFoundError("SESSION.NOT_FOUND");
     }
-    return addPermissions(currentUser, session);
+    return session;
   },
 
-  async getByClassId(currentUser: UserIdentity, classId: number): Promise<WithPermission<SessionPublicDTO>[]> {
-    const sessions = await SessionRepository.findByClassId(classId);
-    return await Promise.all(
-      sessions.map(async session => addPermissions(currentUser, session))
-    );
+  async getByClassId(classId: string): Promise<SessionResponse[]> {
+    return SessionRepository.findByClassId(classId);
   },
 
-  async getByContentId(contentId: number): Promise<SessionPublicDTO[]> {
+  async getByContentId(contentId: string): Promise<SessionResponse[]> {
     return SessionRepository.findByContentId(contentId);
   },
 
-  async createSession(currentUser: UserIdentity, data: CreateSessionDTO): Promise<WithPermission<SessionPublicDTO>> {
-    if (!await SessionPolicy.create(currentUser, data.classId)) {
-      throw new ForbiddenError("SESSION.FORBIDDEN_CREATE");
-    }
-
-    const session = await SessionRepository.createSesion(data);
-    return addPermissions(currentUser, session);
+  async createSession(data: CreateSessionRequest): Promise<SessionResponse> {
+    return SessionRepository.createSesion(data);
   },
 
-  async updateSession(currentUser: UserIdentity, sessionId: number, data: UpdateSessionDTO): Promise<WithPermission<SessionPublicDTO>> {
-    if (!await SessionPolicy.manage(currentUser, sessionId)) {
-      throw new ForbiddenError("SESSION.FORBIDDEN_UPDATE");
-    }
-    return SessionRepository.updateSession(sessionId, data).then(async (session) => {
-      return addPermissions(currentUser, session);
-    });
+  async updateSession(sessionId: string, data: UpdateSessionRequest): Promise<SessionResponse> {
+    return SessionRepository.updateSession(sessionId, data);
   },
 
-  async deleteSession(currentUser: UserIdentity, sessionId: number): Promise<SessionPublicDTO> {
-    if (!await SessionPolicy.manage(currentUser, sessionId)) {
-      throw new ForbiddenError("SESSION.FORBIDDEN_DELETE");
-    }
+  async deleteSession(sessionId: string): Promise<SessionResponse> {
     return SessionRepository.deleteSession(sessionId);
   }
 };

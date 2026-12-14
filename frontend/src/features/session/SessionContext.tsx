@@ -4,8 +4,10 @@ import React, {
   useState,
   ReactNode,
 } from 'react';
-import { SessionPublicDTO, CreateSessionDTO, UpdateSessionDTO } from '@shared/src/types/session.types';
-import { WithPermission } from '@shared/src/types/permission.types';
+import { SessionResponse } from "@shared/src/dto/getSession/getSessionResponse";
+import { CreateSessionRequest } from "@shared/src/dto/createSession/createSessionRequest";
+import { UpdateSessionRequest } from "@shared/src/dto/updateSession/updateSessionRequest";
+import { asWithData, unwrapData, WithData } from '../../lib/entityTypes';
 import { api } from '../../lib/axios';
 import { handleApiError } from '@/lib/handleApiError';
 
@@ -15,14 +17,14 @@ import { handleApiError } from '@/lib/handleApiError';
 
 interface SessionContextType {
   /* ===== Sessions ===== */
-  sessions: WithPermission<SessionPublicDTO>[];
-  currentSession: WithPermission<SessionPublicDTO> | null;
+  sessions: WithData<SessionResponse>[];
+  currentSession: WithData<SessionResponse> | null;
 
-  fetchSessions: (classId: number) => Promise<void>;
-  fetchSession: (sessionId: number) => Promise<void>;
-  addSession: (sessionData: CreateSessionDTO) => Promise<void>;
-  updateSession: (sessionId: number, sessionData: UpdateSessionDTO) => Promise<void>;
-  deleteSession: (sessionId: number) => Promise<void>;
+  fetchSessions: (classId: string) => Promise<WithData<SessionResponse>[]>;
+  fetchSession: (sessionId: string) => Promise<void>;
+  addSession: (sessionData: CreateSessionRequest) => Promise<void>;
+  updateSession: (sessionId: string, sessionData: UpdateSessionRequest) => Promise<void>;
+  deleteSession: (sessionId: string) => Promise<void>;
 
 }
 
@@ -40,17 +42,14 @@ export const useSession = (): SessionContextType => {
   return ctx;
 };
 
-const convertSessionDates = (session: WithPermission<SessionPublicDTO>): WithPermission<SessionPublicDTO> => ({
-  ...session,
-  data: {
-    ...session.data,
-    createdAt: new Date(session.data.createdAt),
-    updatedAt: new Date(session.data.updatedAt),
-    startTime: session.data.startTime
-      ? new Date(session.data.startTime)
+const convertSessionDates = (session: SessionResponse): SessionResponse => ({
+    ...session,
+    createdAt: new Date(session.createdAt),
+    updatedAt: new Date(session.updatedAt),
+    startTime: session.startTime
+      ? new Date(session.startTime)
       : null,
-  }
-});;
+  });
 
 /* ================================
    Provider
@@ -63,18 +62,20 @@ export const SessionProvider: React.FC<{ children: ReactNode }> = ({
      State
   ====================== */
 
-  const [sessions, setSessions] = useState<WithPermission<SessionPublicDTO>[]>([]);
-  const [currentSession, setCurrentSession] = useState<WithPermission<SessionPublicDTO> | null>(null);
+  const [sessions, setSessions] = useState<WithData<SessionResponse>[]>([]);
+  const [currentSession, setCurrentSession] = useState<WithData<SessionResponse> | null>(null);
 
   /* ======================
      Sessions API handlers
   ====================== */
 
   const fetchSessions =
-    async (classId: number) => {
+    async (classId: string) => {
       try {
-        const res = await api.get<WithPermission<SessionPublicDTO>[]>(`/classes/${classId}/sessions`);
-        setSessions(res.data.map(session => convertSessionDates(session)));
+        const res = await api.get<Array<SessionResponse | WithData<SessionResponse>>>(`/classes/${classId}/sessions`);
+        const nextSessions = res.data.map(session => asWithData(convertSessionDates(unwrapData(session))));
+        setSessions(nextSessions);
+        return nextSessions;
       }
       catch (error) {
         handleApiError(error);
@@ -82,10 +83,10 @@ export const SessionProvider: React.FC<{ children: ReactNode }> = ({
       }
     };
 
-  const fetchSession = async (sessionId: number) => {
+  const fetchSession = async (sessionId: string) => {
     try {
-      const res = await api.get<WithPermission<SessionPublicDTO>>(`/sessions/${sessionId}`);
-      setCurrentSession(res.data ? convertSessionDates(res.data) : null);
+      const res = await api.get<SessionResponse | WithData<SessionResponse>>(`/sessions/${sessionId}`);
+      setCurrentSession(res.data ? asWithData(convertSessionDates(unwrapData(res.data))) : null);
     }
     catch (error) {
       handleApiError(error);
@@ -93,7 +94,7 @@ export const SessionProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const addSession = async (sessionData: CreateSessionDTO) => {
+  const addSession = async (sessionData: CreateSessionRequest) => {
     try {
       await api.post('/sessions', sessionData);
     }
@@ -103,7 +104,7 @@ export const SessionProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const updateSession = async (sessionId: number, sessionData: UpdateSessionDTO) => {
+  const updateSession = async (sessionId: string, sessionData: UpdateSessionRequest) => {
     try {
       await api.put(`/sessions/${sessionId}`, sessionData);
     }
@@ -113,7 +114,7 @@ export const SessionProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const deleteSession = async (sessionId: number) => {
+  const deleteSession = async (sessionId: string) => {
     try {
       await api.delete(`/sessions/${sessionId}`);
     }

@@ -1,13 +1,18 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { UserIdentity } from '@shared/src/types/user.types';
 import { api } from '../../lib/axios';
-import { UserPermissionDTO } from '@shared/src/types/permission.types';
+import { apiPaths } from '../../lib/apiPaths';
+import type { AuthUser } from '../../lib/role';
+import axios from 'axios';
+
+interface LoginResponse {
+  accessToken: string;
+  user: AuthUser;
+}
 
 interface AuthContextType {
-  currentUser: UserIdentity | null;
-  permissions: UserPermissionDTO | null;
-  login: (email: string, password: string) => Promise<boolean>;
-  logout: () => void;
+  currentUser: AuthUser | null;
+  login: (email: string, password: string) => Promise<string | null>;
+  logout: () => Promise<void>;
   isAuthenticated: boolean;
 }
 
@@ -22,55 +27,53 @@ export const useAuth = () => {
 };
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState<UserIdentity | null>(null);
-  const [permissions, setPermissions] = useState<UserPermissionDTO | null>(null);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   const login = async (email: string, password: string) => {
     try {
-      const res = await api.post('/auth/login', { email, password });
-
-      const { accessToken, user } = res.data;
-
-      localStorage.setItem('accessToken', accessToken);
-      setCurrentUser(user);
-
-      const permRes = await api.get('/auth/me/permissions');
-      setPermissions(permRes.data);
-      return true;
-    }
-    catch (e) {
-      return false;
+      const { data } = await api.post<LoginResponse>(apiPaths.auth.login, { email, password });
+      localStorage.setItem('accessToken', data.accessToken);
+      localStorage.removeItem('bootstrapToken');
+      localStorage.removeItem('roleProfiles');
+      setCurrentUser(data.user);
+      return null;
+    } catch (error) {
+      if (axios.isAxiosError<{ message?: string }>(error) && error.response?.data.message) {
+        return error.response.data.message;
+      }
+      return 'Email hoặc mật khẩu không đúng!';
     }
   };
 
-
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await api.post(apiPaths.auth.logout);
+    } catch {
+      // Local logout must still complete if the API is unavailable.
+    }
     localStorage.removeItem('accessToken');
+    localStorage.removeItem('bootstrapToken');
+    localStorage.removeItem('roleProfiles');
     setCurrentUser(null);
-    setPermissions(null);
   };
 
   useEffect(() => {
     const initAuth = async () => {
-      const token = localStorage.getItem("accessToken");
+      const token = localStorage.getItem('accessToken');
       if (!token) {
+        localStorage.removeItem('bootstrapToken');
+        localStorage.removeItem('roleProfiles');
         setLoading(false);
         return;
       }
 
       try {
-        const [meRes, permRes] = await Promise.all([
-          api.get('/auth/me'),
-          api.get('/auth/me/permissions'),
-        ]);
-
+        const meRes = await api.get<AuthUser>(apiPaths.auth.me);
         setCurrentUser(meRes.data);
-        setPermissions(permRes.data);
       } catch {
-        localStorage.removeItem("accessToken");
+        localStorage.removeItem('accessToken');
         setCurrentUser(null);
-        setPermissions(null);
       } finally {
         setLoading(false);
       }
@@ -87,7 +90,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     <AuthContext.Provider
       value={{
         currentUser,
-        permissions,
         login,
         logout,
         isAuthenticated: !!currentUser,

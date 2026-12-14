@@ -1,0 +1,1 @@
+export { UserClass } from "./index";

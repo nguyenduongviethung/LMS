@@ -75,6 +75,12 @@ export const FileStorageService = {
   async upload(buffer: Buffer, originalName: string, contentType: string): Promise<string> {
     await ensureBucket();
     const objectKey = randomUUID();
+    await this.uploadToKey(objectKey, buffer, originalName, contentType);
+    return objectKey;
+  },
+
+  async uploadToKey(objectKey: string, buffer: Buffer, originalName: string, contentType: string): Promise<void> {
+    await ensureBucket();
     await client.send(new PutObjectCommand({
       Bucket: bucket,
       Key: objectKey,
@@ -84,7 +90,6 @@ export const FileStorageService = {
         "original-name": encodeURIComponent(originalName),
       },
     }));
-    return objectKey;
   },
 
   async download(objectKey: string): Promise<Readable> {

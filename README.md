@@ -82,11 +82,22 @@ docker compose up -d --build
 docker compose exec backend npx prisma migrate deploy
 ```
 
-### Seed initial data
+### Seed data
+
+The default seed mode is `production`. It creates or updates only the administrator account and requires credentials from environment variables:
 
 ```bash
-docker compose exec backend npx prisma db seed
+ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='use-a-strong-password' \
+  docker compose exec -e SEED_MODE=production -e ADMIN_EMAIL -e ADMIN_PASSWORD backend npx prisma db seed
 ```
+
+For a complete local demo dataset, select demo mode:
+
+```bash
+docker compose exec -e SEED_MODE=demo backend npx prisma db seed
+```
+
+Demo mode creates 5 classes with 10 students each, 12 sessions per class across 3 months, and 3 in-class assignments, 3 homework items, and 3 tests per session. About 70% of each student's assigned tasks are seeded as completed, alongside attendance, reviews, and teaching-assistant support records. It uses the demo accounts below, all with password `123456`. Do not use demo credentials in production.
 
 ---
 
@@ -103,7 +114,7 @@ docker compose exec backend npx prisma db seed
 
 ## 🔑 Demo Accounts
 
-After seeding database, you can login using following accounts:
+After running the demo seed, you can login using following accounts:
 
 ### Admin
 Email: admin@lms.local  
@@ -148,8 +159,10 @@ LMS/
 
 ```env
 DATABASE_URL=
-JWT_SECRET=
-REFRESH_TOKEN_SECRET=
+JWT_ACCESS_SECRET=
+JWT_REFRESH_SECRET=
+JWT_ACCESS_TOKEN_EXPIRES_IN_SECONDS=900
+JWT_REFRESH_TOKEN_EXPIRES_IN_SECONDS=2592000
 PORT=3000
 STORAGE_ENDPOINT=localhost
 STORAGE_PORT=9000
@@ -164,7 +177,7 @@ Docker Compose starts RustFS with the local-development credentials above and pe
 ### Frontend (.env)
 
 ```env
-VITE_API_URL=http://localhost:3000
+VITE_API_URL=http://localhost:3000/api
 ```
 
 ---

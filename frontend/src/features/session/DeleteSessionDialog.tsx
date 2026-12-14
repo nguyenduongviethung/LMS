@@ -1,5 +1,6 @@
-import { SessionPublicDTO } from "@shared/src/types/session.types";
-import { WithPermission } from "@shared/src/types/permission.types";
+import { SessionResponse } from "@shared/src/dto/getSession/getSessionResponse";
+import { WithData } from "../../lib/entityTypes";
+import { formatDate } from "../../lib/DateTime";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogCancel, AlertDialogAction } from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
 import { useSession } from "./SessionContext";
@@ -11,7 +12,7 @@ export function DeleteSessionDialog({
   onOpenChange,
   onSuccess
 }: {
-  session: WithPermission<SessionPublicDTO>
+  session: WithData<SessionResponse>
   open: boolean,
   onOpenChange: (open: boolean) => void,
   onSuccess: () => void;
@@ -41,10 +42,10 @@ export function DeleteSessionDialog({
                     Mô tả: {session.data.description}
                   </div>}
                   <div className="text-sm text-muted-foreground">
-                    Ngày tạo: {session.data.createdAt.toLocaleDateString('vi-VN')}
+                    Ngày tạo: {formatDate(session.data.createdAt)}
                   </div>
                   <div className="text-sm text-muted-foreground">
-                    Cập nhật lần cuối: {session.data.updatedAt.toLocaleDateString('vi-VN')}
+                    Cập nhật lần cuối: {formatDate(session.data.updatedAt)}
                   </div>
                 </div>
               </div>

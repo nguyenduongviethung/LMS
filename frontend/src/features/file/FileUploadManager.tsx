@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FilePublicDTO } from '@shared/src/types/file.types';
+import { FileResponse } from "@shared/src/dto/getFile/getFileResponse";
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Card } from '../../ui/card';
@@ -8,12 +8,12 @@ import { Plus, Trash2, FileText, Download, Upload } from 'lucide-react';
 
 interface FileUploadManagerProps {
   label: string;
-  files: FilePublicDTO[];
+  files: FileResponse[];
   placeholder?: string;
   onUploadFile: (file: File) => Promise<void>;
   onAddLink: (link: { name: string, url: string }) => Promise<void>;
-  onRemoveFile: (fileId: number) => Promise<void>;
-  onOpenFile: (file: FilePublicDTO) => void;
+  onRemoveFile: (fileId: string) => Promise<void>;
+  onOpenFile: (file: FileResponse) => void;
 }
 
 export function FileUploadManager({ label, files, placeholder, onUploadFile, onAddLink, onRemoveFile, onOpenFile }: FileUploadManagerProps) {

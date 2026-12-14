@@ -1,0 +1,1 @@
+export { ContentFile } from "./index";

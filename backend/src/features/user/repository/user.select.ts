@@ -6,6 +6,8 @@ export const userSelect = Prisma.validator<Prisma.UserSelect>()({
   email: true,
   phone: true,
   password: true,
+  avatarKey: true,
+  avatarContentType: true,
   birthDate: true,
   studyPlace: true,
   workPlace: true,
@@ -14,4 +16,8 @@ export const userSelect = Prisma.validator<Prisma.UserSelect>()({
   createdAt: true,
   updatedAt: true,
   deletedAt: true,
+  userClasses: {
+    where: { deletedAt: null, status: "ACTIVE" },
+    select: { role: true },
+  },
 });

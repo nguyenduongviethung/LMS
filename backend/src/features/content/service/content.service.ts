@@ -1,40 +1,19 @@
 import { ContentRepository } from "../repository/content.repository";
 import { ContentFileService } from "../../contentFile/service/contentFile.service";
-import { ForbiddenError } from "../../../common/errors/ForbiddenError";
-import { CreateContentDTO, UpdateContentDTO, ContentPublicDTO } from "@shared/src/types/content.types";
-import { WithPermission } from "@shared/src/types/permission.types";
-import { UserIdentity } from "@shared/src/types/user.types";
-import { ContentPolicy } from "@/policies/content.policy";
-import { SessionPolicy } from "@/policies/session.policy";
-
-const addPermission = async (currentUser: UserIdentity, content: ContentPublicDTO): Promise<WithPermission<ContentPublicDTO>> => {
-  return {
-    data: content,
-    permission: {
-      canUpdate: await ContentPolicy.manage(currentUser, content.contentId),
-      canDelete: await ContentPolicy.manage(currentUser, content.contentId),
-      canManageTaskResult: await ContentPolicy.manageTaskResults(currentUser, content.contentId),
-    }
-  }
-};
+import { CreateContentRequest } from "@shared/src/dto/createContent/createContentRequest";
+import { UpdateContentRequest } from "@shared/src/dto/updateContent/updateContentRequest";
+import { ContentResponse } from "@shared/src/dto/getContent/getContentResponse";
 
 export const ContentService = {
-  async getBySessionId(currentUser: UserIdentity, sessionId: number): Promise<WithPermission<ContentPublicDTO>[]> {
-    if (!await SessionPolicy.get(currentUser, sessionId)) {
-      throw new ForbiddenError("SESSION.FORBIDDEN_GET");
-    }
-    const result = await ContentRepository.findBySessionId(sessionId);
-    return Promise.all(result.map(async content => await addPermission(currentUser, content)));
+  async getBySessionId(sessionId: string): Promise<ContentResponse[]> {
+    return ContentRepository.findBySessionId(sessionId);
   },
 
-  async getByFileId(fileId: number): Promise<ContentPublicDTO[]> {
+  async getByFileId(fileId: string): Promise<ContentResponse[]> {
     return ContentRepository.findByFileId(fileId);
   },
 
-  async createContent(currentUser: UserIdentity, data: CreateContentDTO): Promise<ContentPublicDTO> {
-    if (!(await ContentPolicy.create(currentUser))) {
-      throw new ForbiddenError("CONTENT.FORBIDDEN_CREATE");
-    }
+  async createContent(data: CreateContentRequest): Promise<ContentResponse> {
     const content = await ContentRepository.createContent(data);
     await ContentFileService.deleteByContentId(content.contentId);
     for (const contentFile of data.contentFiles) {
@@ -47,10 +26,7 @@ export const ContentService = {
     return content;
   },
 
-  async updateContent(currentUser: UserIdentity, contentId: number, data: UpdateContentDTO): Promise<ContentPublicDTO> {
-    if (!(await ContentPolicy.manage(currentUser, contentId))) {
-      throw new ForbiddenError("CONTENT.FORBIDDEN_UPDATE");
-    }
+  async updateContent(contentId: string, data: UpdateContentRequest): Promise<ContentResponse> {
     await ContentFileService.deleteByContentId(contentId);
     for (const contentFile of data.contentFiles) {
       await ContentFileService.create({

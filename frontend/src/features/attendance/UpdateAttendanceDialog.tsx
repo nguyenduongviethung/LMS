@@ -1,8 +1,9 @@
 import React, { useState } from "react"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "../../ui/dialog"
-import { UpdateAttendanceDTO, AttendancePublicDTO } from "@shared/src/types/attendance.types"
+import { UpdateAttendanceRequest } from "@shared/src/dto/updateAttendance/updateAttendanceRequest";
+import { AttendanceResponse } from "@shared/src/dto/getAttendance/getAttendanceResponse";
 import { Label } from "../../ui/label"
-import { Input } from "../../ui/input"
+import { Textarea } from "../../ui/textarea"
 import { Button } from "../../ui/button"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../../ui/select"
 import { toast } from "sonner"
@@ -13,23 +14,23 @@ import { AttendanceStatusBadge } from "./AttendanceBadge"
 /* =======================
    1. Hook: form logic
    ======================= */
-function useUpdateAttendanceForm(attendance: AttendancePublicDTO, onSuccess: () => void) {
+function useUpdateAttendanceForm(attendance: AttendanceResponse, onSuccess: () => void) {
   const { updateAttendance } = useAttendance();
-  const [formData, setFormData] = useState<UpdateAttendanceDTO>({
+  const [formData, setFormData] = useState<UpdateAttendanceRequest>({
     status: attendance.status,
     note: attendance.note
   })
 
   const handleChange =
-    <K extends keyof UpdateAttendanceDTO>(key: K) =>
-      (value: UpdateAttendanceDTO[K]) => {
+    <K extends keyof UpdateAttendanceRequest>(key: K) =>
+      (value: UpdateAttendanceRequest[K]) => {
         setFormData(prev => ({ ...prev, [key]: value }))
       }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await updateAttendance(attendance.session.sessionId, attendance.user.userId, formData)
+      await updateAttendance(attendance.session.sessionId, attendance.userClass.userClassId, formData)
       toast.success("Cập nhật điểm danh thành công")
       onSuccess();
     } catch (err) { }
@@ -50,7 +51,7 @@ function UpdateAttendanceForm({
   onSuccess,
   onCancel
 }: {
-  attendance: AttendancePublicDTO
+  attendance: AttendanceResponse
   onSuccess: () => void,
   onCancel: () => void
 }) {
@@ -59,44 +60,42 @@ function UpdateAttendanceForm({
 
   return (
     <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2">
-          <div className="col-span-2">
-            <Label htmlFor="status">Trạng thái *</Label>
-            <Select
-              value={formData.status}
-              onValueChange={(value: AttendanceStatus) => handleChange("status")(value)}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Chọn trạng thái">
-                  <AttendanceStatusBadge status={formData.status} />
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {Object.values(AttendanceStatus).map((status) => (
-                  <SelectItem key={status} value={status}>
-                    <AttendanceStatusBadge status={status} />
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="status">Trạng thái *</Label>
+          <Select
+            value={formData.status}
+            onValueChange={(value: AttendanceStatus) => handleChange("status")(value)}
+          >
+            <SelectTrigger id="status" className="w-full">
+              <SelectValue placeholder="Chọn trạng thái">
+                <AttendanceStatusBadge status={formData.status} />
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {Object.values(AttendanceStatus).map((status) => (
+                <SelectItem key={status} value={status}>
+                  <AttendanceStatusBadge status={status} />
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <div className="col-span-2">
-          <Label htmlFor="name">Ghi chú</Label>
-          <Input
-            id="name"
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="note">Ghi chú</Label>
+          <Textarea
+            id="note"
             value={formData.note}
             onChange={e => handleChange("note")(e.target.value)}
-            className="col-span-2"
+            rows={3}
           />
         </div>
       </div>
-      <DialogFooter>
+      <DialogFooter className="border-t px-6 py-4">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy bỏ
         </Button>
-        <Button type="submit">Lưu</Button>
+        <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">Lưu</Button>
       </DialogFooter>
     </form>
   )
@@ -111,18 +110,18 @@ export function UpdateAttendanceDialog({
   onOpenChange,
   onSuccess
 }: {
-  attendance: AttendancePublicDTO
+  attendance: AttendanceResponse
   open: boolean,
   onOpenChange: (open: boolean) => void,
   onSuccess: () => void
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Chỉnh sửa điểm danh</DialogTitle>
+      <DialogContent className="gap-0 p-0 sm:max-w-xl">
+        <DialogHeader className="border-b p-6">
+          <DialogTitle>Cập nhật điểm danh</DialogTitle>
           <DialogDescription>
-            Chỉnh sửa thông tin điểm danh.
+            Cập nhật trạng thái và ghi chú điểm danh.
           </DialogDescription>
         </DialogHeader>
         <UpdateAttendanceForm

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "../../ui/dialog"
-import { SessionPublicDTO, UpdateSessionDTO } from "@shared/src/types/session.types"
-import { WithPermission } from "@shared/src/types/permission.types"
+import { SessionResponse } from "@shared/src/dto/getSession/getSessionResponse";
+import { UpdateSessionRequest } from "@shared/src/dto/updateSession/updateSessionRequest";
+import { WithData } from "../../lib/entityTypes"
 import { Label } from "../../ui/label"
 import { Input } from "../../ui/input"
 import { Button } from "../../ui/button"
@@ -14,9 +15,9 @@ import { toDatetimeLocal } from "../../lib/DateTime"
 /* =======================
    1. Hook: form logic
    ======================= */
-function useUpdateSessionForm(session: SessionPublicDTO, onSuccess: () => void) {
+function useUpdateSessionForm(session: SessionResponse, onSuccess: () => void) {
   const { updateSession } = useSession();
-  const [formData, setFormData] = useState<UpdateSessionDTO>({
+  const [formData, setFormData] = useState<UpdateSessionRequest>({
     classId: session.class.classId,
     name: session.name,
     description: session.description,
@@ -26,8 +27,8 @@ function useUpdateSessionForm(session: SessionPublicDTO, onSuccess: () => void) 
   });
 
   const handleChange =
-    <K extends keyof UpdateSessionDTO>(key: K) =>
-      (value: UpdateSessionDTO[K]) => {
+    <K extends keyof UpdateSessionRequest>(key: K) =>
+      (value: UpdateSessionRequest[K]) => {
         setFormData(prev => ({ ...prev, [key]: value }))
       }
 
@@ -57,7 +58,7 @@ function UpdateSessionForm({
   onSuccess,
   onCancel
 }: {
-  session: SessionPublicDTO,
+  session: SessionResponse,
   onSuccess: () => void,
   onCancel: () => void
 }) {
@@ -71,13 +72,13 @@ function UpdateSessionForm({
 
   return (
     <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
+        <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="class">Lớp học *</Label>
           <Select
             name="class"
             value={formData.classId?.toString()}
-            onValueChange={(value: string) => handleChange("classId")(Number(value))}
+            onValueChange={(value: string) => handleChange("classId")(value)}
             required
           >
             <SelectTrigger className="w-full" id="class">
@@ -85,58 +86,54 @@ function UpdateSessionForm({
             </SelectTrigger>
             <SelectContent>
               {classes.map((cls) => (
-                <SelectItem key={cls.data.classId} value={cls.data.classId.toString()}>
+                <SelectItem key={cls.data.classId} value={cls.data.classId}>
                   {cls.data.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <div className="col-span-2">
+        <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="name">Tên buổi học *</Label>
           <Input
             id="name"
             value={formData.name}
             onChange={e => handleChange("name")(e.target.value)}
-            className="col-span-2"
             required
             autoComplete="off"
           />
         </div>
-        <div className="col-span-2">
+        <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="description">Mô tả</Label>
           <Input
             id="description"
             value={formData.description}
             onChange={e => handleChange("description")(e.target.value)}
-            className="col-span-2"
           />
         </div>
-        <div className="col-span-2">
+        <div className="space-y-2">
           <Label htmlFor="startTime">Thời gian bắt đầu</Label>
           <Input
             id="startTime"
             type="datetime-local"
             value={toDatetimeLocal(formData.startTime)}
             onChange={e => handleChange("startTime")(e.target.value ? new Date(e.target.value) : null)}
-            className="col-span-2"
           />
         </div>
-        <div className="col-span-2">
+        <div className="space-y-2">
           <Label htmlFor="duration">Thời lượng (phút)</Label>
           <Input
             id="duration"
             value={`${formData.duration ?? ""}`}
             onChange={e => handleChange("duration")(e.target.value ? Number(e.target.value) ?? null : null)}
-            className="col-span-2"
           />
         </div>
       </div>
-      <DialogFooter>
+      <DialogFooter className="border-t px-6 py-4">
         <Button type="button" variant="outline" onClick={onCancel}>
           Hủy bỏ
         </Button>
-        <Button type="submit">Lưu</Button>
+        <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700">Lưu</Button>
       </DialogFooter>
     </form>
   )
@@ -153,13 +150,13 @@ export function UpdateSessionDialog({
 }: {
   open: boolean,
   onOpenChange: (open: boolean) => void,
-  session: WithPermission<SessionPublicDTO>,
+  session: WithData<SessionResponse>,
   onSuccess: () => void
 }) {
   return session && (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className="gap-0 p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b p-6">
           <DialogTitle>Cập nhật thông tin buổi học</DialogTitle>
           <DialogDescription>
             Cập nhật thông tin buổi học {session.data.name}.

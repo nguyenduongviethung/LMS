@@ -7,6 +7,7 @@ import sessionRoute from "../features/session/route/session.route";
 import contentRoute from "../features/content/route/content.route";
 import sessionContentRoute from "../features/sessionContent/route/sessionContent.route";
 import fileRoute from "../features/file/route/file.route";
+import dashboardRoute from "../features/dashboard/route/dashboard.route";
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.use("/contents", contentRoute)
 router.use("/session-contents", sessionContentRoute);
 router.use("/user-classes", userClassRoute);
 router.use("/files", fileRoute);
+router.use("/dashboard", dashboardRoute);
 
 export default router;

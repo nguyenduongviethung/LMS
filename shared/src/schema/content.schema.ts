@@ -7,11 +7,11 @@ export const CreateContentSchema = z.object({
   name: z.string(),
   description: z.string(),
   deadline: z.date().nullable(),
-  cutoffScore: z.number().nullable(),
+  requiredScore: z.number().nullable(),
   type: z.enum(ContentType),
   contentFiles: z.array(z.object({
     file: z.object({
-      fileId: z.int().positive(),
+      fileId: z.uuid(),
       filename: z.string(),
       filetype: z.enum(FileType),
       filesize: z.number().nullable(),

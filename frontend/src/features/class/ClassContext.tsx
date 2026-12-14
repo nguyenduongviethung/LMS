@@ -7,8 +7,10 @@ import React, {
   ReactNode,
   use,
 } from 'react';
-import { ClassPublicDTO, CreateClassDTO, UpdateClassDTO } from '@shared/src/types/class.types';
-import { WithPermission } from '@shared/src/types/permission.types';
+import { ClassResponse } from "@shared/src/dto/getClass/getClassResponse";
+import { CreateClassRequest } from "@shared/src/dto/createClass/createClassRequest";
+import { UpdateClassRequest } from "@shared/src/dto/updateClass/updateClassRequest";
+import { asWithData, WithData, unwrapData } from '../../lib/entityTypes';
 import { api } from '../../lib/axios';
 import { handleApiError } from '@/lib/handleApiError';
 
@@ -18,14 +20,14 @@ import { handleApiError } from '@/lib/handleApiError';
 
 interface ClassContextType {
   /* ===== Classes ===== */
-  classes: WithPermission<ClassPublicDTO>[];
-  currentClass: WithPermission<ClassPublicDTO> | null;
+  classes: WithData<ClassResponse>[];
+  currentClass: WithData<ClassResponse> | null;
 
   fetchClasses: () => Promise<void>;
-  fetchClass: (classId: number) => Promise<void>
-  addClass: (classData: CreateClassDTO) => Promise<void>;
-  updateClass: (classId: number, classData: UpdateClassDTO) => Promise<void>;
-  deleteClass: (classId: number) => Promise<void>;
+  fetchClass: (classId: string | number) => Promise<void>
+  addClass: (classData: CreateClassRequest) => Promise<void>;
+  updateClass: (classId: string | number, classData: UpdateClassRequest) => Promise<void>;
+  deleteClass: (classId: string | number) => Promise<void>;
 
 }
 
@@ -43,14 +45,11 @@ export const useClass = (): ClassContextType => {
   return ctx;
 };
 
-const convertClassDates = (cls: WithPermission<ClassPublicDTO>): WithPermission<ClassPublicDTO> => ({
+const convertClassDates = (cls: ClassResponse): ClassResponse => ({
   ...cls,
-  data: {
-    ...cls.data,
-    createdAt: new Date(cls.data.createdAt),
-    updatedAt: new Date(cls.data.updatedAt),
-  }
-});;
+  createdAt: new Date(cls.createdAt),
+  updatedAt: new Date(cls.updatedAt),
+});
 
 /* ================================
    Provider
@@ -63,8 +62,8 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({
      State
   ====================== */
 
-  const [classes, setClasses] = useState<WithPermission<ClassPublicDTO>[]>([]);
-  const [currentClass, setCurrrentClass] = useState<WithPermission<ClassPublicDTO> | null>(null);
+  const [classes, setClasses] = useState<WithData<ClassResponse>[]>([]);
+  const [currentClass, setCurrrentClass] = useState<WithData<ClassResponse> | null>(null);
 
   /* ======================
      Classes API handlers
@@ -72,8 +71,8 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({
 
   const fetchClasses = async () => {
     try {
-      const res = await api.get<WithPermission<ClassPublicDTO>[]>('/classes');
-      setClasses(res.data.map(cls => convertClassDates(cls)));
+      const res = await api.get<Array<ClassResponse | WithData<ClassResponse>>>('/classes');
+      setClasses(res.data.map(cls => asWithData(convertClassDates(unwrapData(cls)))));
     }
     catch (error) {
       handleApiError(error);
@@ -81,10 +80,10 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const fetchClass = async (classId: number) => {
+  const fetchClass = async (classId: string | number) => {
     try {
-      const res = await api.get<WithPermission<ClassPublicDTO> | null>(`/classes/${classId}`);
-      setCurrrentClass(res.data ? convertClassDates(res.data) : null);
+      const res = await api.get<ClassResponse | WithData<ClassResponse> | null>(`/classes/${classId}`);
+      setCurrrentClass(res.data ? asWithData(convertClassDates(unwrapData(res.data))) : null);
     }
     catch (error) {
       handleApiError(error);
@@ -92,9 +91,9 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({
     }
   }
 
-  const addClass = async (classData: Omit<CreateClassDTO, 'classId'>) => {
+  const addClass = async (classData: Omit<CreateClassRequest, 'classId'>) => {
     try {
-      await api.post<ClassPublicDTO>('/classes', classData);
+      await api.post<ClassResponse>('/classes', classData);
     }
     catch (error) {
       handleApiError(error);
@@ -102,9 +101,9 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const updateClass = async (classId: number, classData: Partial<UpdateClassDTO>) => {
+  const updateClass = async (classId: string | number, classData: Partial<UpdateClassRequest>) => {
     try {
-      await api.put<ClassPublicDTO>(`/classes/${classId}`, classData);
+      await api.put<ClassResponse>(`/classes/${classId}`, classData);
     }
     catch (error) {
       handleApiError(error);
@@ -112,7 +111,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  const deleteClass = async (classId: number) => {
+  const deleteClass = async (classId: string | number) => {
     try {
       await api.delete(`/classes/${classId}`);
     }

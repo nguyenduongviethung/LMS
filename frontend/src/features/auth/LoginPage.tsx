@@ -6,20 +6,22 @@ import { Label } from '../../ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { toast } from 'sonner';
 import { GraduationCap } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { login } = useAuth();
+  const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = login(email, password);
+    const error = await login(email, password);
 
-    if (await success) {
-      toast.success('Đăng nhập thành công!');
+    if (!error) {
+      navigate('/', { replace: true });
     } else {
-      toast.error('Email hoặc mật khẩu không đúng!');
+      toast.error(error);
     }
   };
 

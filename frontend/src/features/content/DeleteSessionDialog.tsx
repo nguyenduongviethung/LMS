@@ -1,10 +1,11 @@
-import { ContentPublicDTO } from "@shared/src/types/content.types";
+import { ContentResponse } from "@shared/src/dto/getContent/getContentResponse";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogCancel, AlertDialogAction } from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
 import { useContent } from "./ContentContext";
 import { toast } from "sonner";
-import { SessionPublicDTO } from "@shared/src/types/session.types";
-import { WithPermission } from "@shared/src/types/permission.types";
+import { SessionResponse } from "@shared/src/dto/getSession/getSessionResponse";
+import { WithData } from "../../lib/entityTypes";
+import { formatDate } from "../../lib/DateTime";
 
 export function DeleteContentDialog({
   session,
@@ -13,8 +14,8 @@ export function DeleteContentDialog({
   onOpenChange,
   onSuccess
 }: {
-  session: WithPermission<SessionPublicDTO>
-  content: WithPermission<ContentPublicDTO>
+  session: WithData<SessionResponse>
+  content: WithData<ContentResponse>
   open: boolean,
   onOpenChange: (open: boolean) => void,
   onSuccess: () => void;
@@ -44,10 +45,10 @@ export function DeleteContentDialog({
                     Mô tả: {content.data.description}
                   </div>}
                   <div className="text-sm text-muted-foreground">
-                    Ngày tạo: {content.data.createdAt.toLocaleDateString('vi-VN')}
+                    Ngày tạo: {formatDate(content.data.createdAt)}
                   </div>
                   <div className="text-sm text-muted-foreground">
-                    Cập nhật lần cuối: {content.data.updatedAt.toLocaleDateString('vi-VN')}
+                    Cập nhật lần cuối: {formatDate(content.data.updatedAt)}
                   </div>
                 </div>
               </div>
