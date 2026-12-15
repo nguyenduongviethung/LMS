@@ -73,9 +73,10 @@ export const dashboardController = {
             select: { status: true },
           },
           sessionContents: {
+            where: { deletedAt: null },
             select: {
               taskResults: {
-                where: { deletedAt: null },
+                where: { deletedAt: null, sessionContent: { deletedAt: null } },
                 select: { status: true },
               },
             },

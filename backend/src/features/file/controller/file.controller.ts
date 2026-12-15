@@ -43,7 +43,7 @@ export const fileController = {
       if (contentIds.length > 0) {
         const [sessionContents, templateContents] = await Promise.all([
           prisma.sessionContent.findMany({
-            where: { contentId: { in: contentIds }, session: { deletedAt: null } },
+            where: { contentId: { in: contentIds }, deletedAt: null, session: { deletedAt: null } },
             select: { session: { select: { classId: true } } },
           }),
           prisma.templateSessionContent.findMany({

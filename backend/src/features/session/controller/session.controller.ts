@@ -33,8 +33,8 @@ async function ensureSessionContent(sessionId: string, contentId: string): Promi
     });
     if (!session) return false;
 
-    const existing = await transaction.sessionContent.findUnique({
-      where: { sessionId_contentId: { sessionId, contentId } },
+    const existing = await transaction.sessionContent.findFirst({
+      where: { sessionId, contentId, deletedAt: null },
       select: { contentId: true },
     });
     if (existing) return true;
@@ -52,7 +52,7 @@ async function ensureSessionContent(sessionId: string, contentId: string): Promi
     if (!templateContent) return false;
 
     const lastContent = await transaction.sessionContent.aggregate({
-      where: { sessionId },
+      where: { sessionId, deletedAt: null },
       _max: { order: true },
     });
     await transaction.sessionContent.upsert({
@@ -62,7 +62,10 @@ async function ensureSessionContent(sessionId: string, contentId: string): Promi
         contentId,
         order: (lastContent._max.order ?? -1) + 1,
       },
-      update: {},
+      update: {
+        deletedAt: null,
+        order: (lastContent._max.order ?? -1) + 1,
+      },
     });
     return true;
   });
@@ -399,8 +402,8 @@ export const sessionController = {
     if (await isClosedClassForRole(session.classId, role)) {
       return res.status(403).json({ error: "CLASS.CLOSED_FOR_ROLE" });
     }
-    const sessionContent = await prisma.sessionContent.findUnique({
-      where: { sessionId_contentId: { sessionId, contentId } },
+    const sessionContent = await prisma.sessionContent.findFirst({
+      where: { sessionId, contentId, deletedAt: null },
       select: { sessionId: true },
     });
     if (!sessionContent) {

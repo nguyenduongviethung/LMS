@@ -286,6 +286,7 @@ model SessionContent {
     contentId   String       @db.Uuid
     content     Content      @relation(fields: [contentId], references: [contentId])
     order       Int          @default(0)
+    deletedAt   DateTime?
     taskResults TaskResult[]
 
     @@id([sessionId, contentId])

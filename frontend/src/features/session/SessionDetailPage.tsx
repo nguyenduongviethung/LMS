@@ -53,6 +53,7 @@ import { UpdateContentDialog } from "../content/UpdateContentDialog";
 import { DeleteContentDialog } from "../content/DeleteSessionDialog";
 import { UpdateAttendanceDialog } from "../attendance/UpdateAttendanceDialog";
 import { UpdateTaskResultDialog } from "../taskResult/UpdateAttendanceDialog";
+import { SessionChatbot } from "./SessionChatbot";
 import { Button } from "../../ui/button";
 import { Badge } from "../../ui/badge";
 import { Input } from "../../ui/input";
@@ -1165,6 +1166,11 @@ export const SessionDetailPage: React.FC = () => {
         session={session}
         contents={contents}
         onChange={() => { void fetchContents(sessionId); }}
+      />
+
+      <SessionChatbot
+        sessionId={sessionId}
+        canAskAboutTasks={canManageLearning}
       />
 
       <div className="grid items-start gap-4 xl:grid-cols-2">

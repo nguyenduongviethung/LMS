@@ -2,6 +2,9 @@ services:
   db:
     image: postgres:16
     container_name: db
+    networks:
+      - default
+      - chatbot-internal
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
@@ -30,6 +33,9 @@ services:
   rustfs:
     image: rustfs/rustfs:latest
     container_name: rustfs
+    networks:
+      - default
+      - chatbot-internal
     security_opt:
       - no-new-privileges:true
     depends_on:
@@ -64,7 +70,11 @@ services:
       dockerfile: backend/Dockerfile
     env_file:
       - ./backend/.env
+    networks:
+      - default
+      - chatbot-internal
     environment:
+      CHATBOT_INTERNAL_URL: http://chatbot:8000
       STORAGE_ENDPOINT: rustfs
       STORAGE_PORT: 9000
       STORAGE_USE_SSL: "false"
@@ -79,6 +89,28 @@ services:
     ports:
       - "3000:3000"
 
+  chatbot:
+    build:
+      context: ./chatbot
+      dockerfile: Dockerfile
+    env_file:
+      - path: ./chatbot/.env
+        required: false
+    networks:
+      - chatbot-internal
+    environment:
+      STORAGE_ENDPOINT: rustfs
+      STORAGE_PORT: 9000
+      STORAGE_USE_SSL: "false"
+      STORAGE_ACCESS_KEY: lmsrustfs
+      STORAGE_SECRET_KEY: lms-rustfs-secret
+      STORAGE_BUCKET: lms-files
+    depends_on:
+      db:
+        condition: service_started
+      rustfs:
+        condition: service_healthy
+
   frontend:
     build:
       context: .
@@ -92,3 +124,7 @@ volumes:
   db-data:
   rustfs-data:
   rustfs-logs:
+
+networks:
+  chatbot-internal:
+    driver: bridge

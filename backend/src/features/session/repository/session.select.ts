@@ -18,7 +18,7 @@ export const sessionPublicSelect = Prisma.validator<Prisma.SessionSelect>()({
   // Count the number of sessionContents and templateSessionContents for each session
   _count: {
     select: {
-      sessionContents: true,
+      sessionContents: { where: { deletedAt: null } },
     },
   },
 

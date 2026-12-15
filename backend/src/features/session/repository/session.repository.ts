@@ -67,7 +67,8 @@ export const SessionRepository = {
         deletedAt: null,
         sessionContents: {
           some: {
-            contentId
+            contentId,
+            deletedAt: null,
           }
         }
       },

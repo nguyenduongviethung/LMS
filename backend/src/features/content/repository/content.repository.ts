@@ -25,7 +25,7 @@ export const ContentRepository = {
     }
 
     const directSessionContents = await prisma.sessionContent.findMany({
-      where: { sessionId },
+      where: { sessionId, deletedAt: null },
       orderBy: [{ order: "asc" }, { contentId: "asc" }],
       select: { contentId: true, order: true, content: { select: contentPublicSelect } },
     });

@@ -54,6 +54,7 @@ export const ClassRepository = {
             sessionContents: {
               some: {
                 contentId,
+                deletedAt: null,
               },
             },
           },

@@ -12,6 +12,7 @@ A full‑stack Learning Management System built with modern web technologies, su
 * Automatic attendance initialization
 * Permission‑based access control
 * File upload & management
+* Session chatbot with Google AI Studio RAG, access-controlled retrieval, and streaming Markdown responses
 * JWT authentication with refresh tokens
 * Dockerized development environment
 
@@ -27,6 +28,12 @@ A full‑stack Learning Management System built with modern web technologies, su
 * PostgreSQL
 * RustFS (S3-compatible object storage)
 * JWT Authentication
+
+### Chatbot
+
+* Python + FastAPI (private Docker bridge with backend/data services; no host port is published)
+* Google AI Studio (Gemini generation and embeddings)
+* PostgreSQL-backed session access checks and retrieval from authorized LMS resources
 
 ### Frontend
 
@@ -64,7 +71,13 @@ Environment configuration:
 ```bash
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
+cp chatbot/.env.example chatbot/.env
 ```
+
+Set `GOOGLE_API_KEY` in `chatbot/.env` using a key from Google AI Studio. Set the same
+random `CHATBOT_INTERNAL_SECRET` (at least 32 characters) in both `backend/.env` and
+`chatbot/.env`. The chatbot container has no published host port; requests are proxied
+through the authenticated LMS API and streamed to the session page.
 
 Start containers:
 
@@ -143,6 +156,11 @@ LMS/
 │  ├─ prisma/
 │  ├─ Dockerfile
 │  └─ .env
+├─ chatbot/
+│  ├─ app/
+│  ├─ Dockerfile
+│  ├─ requirements.txt
+│  └─ .env
 ├─ frontend/
 │  ├─ src/
 │  ├─ Dockerfile
@@ -163,6 +181,7 @@ JWT_ACCESS_SECRET=
 JWT_REFRESH_SECRET=
 JWT_ACCESS_TOKEN_EXPIRES_IN_SECONDS=900
 JWT_REFRESH_TOKEN_EXPIRES_IN_SECONDS=2592000
+CHATBOT_INTERNAL_SECRET=
 PORT=3000
 STORAGE_ENDPOINT=localhost
 STORAGE_PORT=9000
@@ -173,6 +192,24 @@ STORAGE_BUCKET=lms-files
 ```
 
 Docker Compose starts RustFS with the local-development credentials above and persists uploaded files in the `rustfs-data` volume. Change these credentials before deploying outside a local development environment. The RustFS Console uses the same credentials.
+
+### Chatbot (.env)
+
+```env
+GOOGLE_API_KEY=
+DATABASE_URL=postgresql://user:password@db:5432/appdb
+CHATBOT_INTERNAL_SECRET=
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+```
+
+Use the same random `CHATBOT_INTERNAL_SECRET` (at least 32 characters) in both service
+environment files. Keep `GOOGLE_API_KEY` only in `chatbot/.env`. The chatbot retrieves
+resources only after checking the signed-in user's current LMS role and active class
+membership; it sends the question and only the selected authorized resource excerpts
+to Google AI Studio. Keep `DATABASE_URL` aligned with the backend database connection.
+PDF, DOCX, TXT, Markdown, CSV, and JSON files are text-extracted; external links are not
+fetched.
 
 ### Frontend (.env)
 

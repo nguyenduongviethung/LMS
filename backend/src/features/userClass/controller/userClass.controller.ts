@@ -185,6 +185,7 @@ export const userClassController = {
             userClassId,
             deletedAt: null,
             sessionContent: {
+              deletedAt: null,
               session: { classId, deletedAt: null },
               content: {
                 deletedAt: null,
@@ -291,12 +292,13 @@ export const userClassController = {
             select: { status: true },
           },
           sessionContents: {
-            where: { content: { deletedAt: null } },
+            where: { deletedAt: null, content: { deletedAt: null } },
             select: {
               content: { select: { contentId: true, name: true, type: true } },
               taskResults: {
                 where: {
                   deletedAt: null,
+                  sessionContent: { deletedAt: null },
                   userClass: {
                     role: UserClassRole.STUDENT,
                     status: UserClassStatus.ACTIVE,
@@ -389,6 +391,7 @@ export const userClassController = {
           userClassId,
           deletedAt: null,
           sessionContent: {
+            deletedAt: null,
             session: { classId, deletedAt: null },
             content: {
               deletedAt: null,

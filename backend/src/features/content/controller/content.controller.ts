@@ -22,7 +22,7 @@ import {
 async function hasContentTeacherAccess(userId: string, contentId: string) {
   const [directSessions, templateContents] = await Promise.all([
     prisma.sessionContent.findMany({
-      where: { contentId, session: { deletedAt: null } },
+      where: { contentId, deletedAt: null, session: { deletedAt: null } },
       select: { session: { select: { classId: true } } },
     }),
     prisma.templateSessionContent.findMany({
@@ -183,8 +183,8 @@ export const contentController = {
     if (await isClosedClassForRole(session.classId, role)) {
       return res.status(403).json({ error: "CLASS.CLOSED_FOR_ROLE" });
     }
-    const sessionContent = await prisma.sessionContent.findUnique({
-      where: { sessionId_contentId: { sessionId, contentId } },
+    const sessionContent = await prisma.sessionContent.findFirst({
+      where: { sessionId, contentId, deletedAt: null },
       select: { sessionId: true },
     });
     if (!sessionContent) throw new NotFoundError("SESSION_CONTENT.NOT_FOUND");

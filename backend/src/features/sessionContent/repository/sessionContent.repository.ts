@@ -8,7 +8,8 @@ export const SessionContentRepository = {
     return prisma.sessionContent.findFirst({
       where: {
         sessionId,
-        contentId
+        contentId,
+        deletedAt: null,
       },
       select: sessionContentPublicSelect
     })
@@ -17,32 +18,56 @@ export const SessionContentRepository = {
   async create(data: CreateSessionContentRequest): Promise<SessionContentResponse> {
     return prisma.$transaction(async transaction => {
       const latest = await transaction.sessionContent.aggregate({
-        where: { sessionId: data.sessionId },
+        where: { sessionId: data.sessionId, deletedAt: null },
         _max: { order: true },
       });
+      const order = (latest._max.order ?? -1) + 1;
+      const existing = await transaction.sessionContent.findUnique({
+        where: {
+          sessionId_contentId: {
+            sessionId: data.sessionId,
+            contentId: data.contentId,
+          },
+        },
+        select: { deletedAt: true },
+      });
+      if (existing?.deletedAt) {
+        return transaction.sessionContent.update({
+          where: {
+            sessionId_contentId: {
+              sessionId: data.sessionId,
+              contentId: data.contentId,
+            },
+          },
+          data: { deletedAt: null, order },
+          select: sessionContentPublicSelect,
+        });
+      }
       return transaction.sessionContent.create({
-        data: { ...data, order: (latest._max.order ?? -1) + 1 },
+        data: { ...data, order },
         select: sessionContentPublicSelect,
       });
     });
   },
 
   async delete(sessionId: string, contentId: string): Promise<void> {
-    await prisma.sessionContent.delete({
+    await prisma.sessionContent.updateMany({
       where: {
-        sessionId_contentId: {
-          sessionId,
-          contentId
-        }
-      }
+        sessionId,
+        contentId,
+        deletedAt: null,
+      },
+      data: { deletedAt: new Date() },
     });
   },
 
   async deleteBySessionIds(sessionIds: string[]): Promise<number> {
-    return prisma.sessionContent.deleteMany({
+    return prisma.sessionContent.updateMany({
       where: {
-        sessionId: { in: sessionIds }
-      }
+        sessionId: { in: sessionIds },
+        deletedAt: null,
+      },
+      data: { deletedAt: new Date() },
     }).then(deleteResult => deleteResult.count);
   }
 };

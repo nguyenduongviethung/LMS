@@ -63,7 +63,7 @@ export const sessionContentController = {
 
     await prisma.$transaction(async transaction => {
       const current = await transaction.sessionContent.findMany({
-        where: { sessionId: req.params.sessionId },
+        where: { sessionId: req.params.sessionId, deletedAt: null },
         select: { contentId: true },
       });
       if (current.length !== parsed.data.contentIds.length

@@ -12,7 +12,7 @@ export const TaskResultRepository = {
   async ensureMany(sessionId: string, contentId: string, userClassIds: string[]): Promise<TaskResultResponse[]> {
     return prisma.$transaction(async transaction => {
       const sessionContent = await transaction.sessionContent.findFirst({
-        where: { sessionId, contentId, session: { deletedAt: null }, content: { deletedAt: null } },
+        where: { sessionId, contentId, deletedAt: null, session: { deletedAt: null }, content: { deletedAt: null } },
         select: { session: { select: { classId: true } } },
       });
       if (!sessionContent) throw new Error("SESSION_CONTENT.NOT_FOUND");
@@ -65,7 +65,13 @@ export const TaskResultRepository = {
       });
 
       return transaction.taskResult.findMany({
-        where: { sessionId, contentId, userClassId: { in: activeUserClassIds }, deletedAt: null },
+        where: {
+          sessionId,
+          contentId,
+          userClassId: { in: activeUserClassIds },
+          deletedAt: null,
+          sessionContent: { deletedAt: null },
+        },
         select: taskResultPublicSelect,
       });
     });
@@ -74,7 +80,7 @@ export const TaskResultRepository = {
   async upsert(sessionId: string, contentId: string, userClassId: string): Promise<TaskResultResponse> {
     return prisma.$transaction(async transaction => {
       const sessionContent = await transaction.sessionContent.findFirst({
-        where: { sessionId, contentId, session: { deletedAt: null }, content: { deletedAt: null } },
+        where: { sessionId, contentId, deletedAt: null, session: { deletedAt: null }, content: { deletedAt: null } },
         select: { session: { select: { classId: true } } },
       });
       if (!sessionContent) throw new Error("SESSION_CONTENT.NOT_FOUND");
@@ -97,6 +103,7 @@ export const TaskResultRepository = {
     return prisma.taskResult.findMany({
       where: {
         deletedAt: null,
+        sessionContent: { deletedAt: null },
         ...(userClassIds && { userClassId: { in: userClassIds } }),
         ...(sessionIds && { sessionId: { in: sessionIds } }),
         ...(contentIds && { contentId: { in: contentIds } }),
@@ -111,7 +118,7 @@ export const TaskResultRepository = {
   async updateTaskResult(sessionId: string, contentId: string, userClassId: string, data: UpdateTaskResultRequest): Promise<TaskResultResponse> {
     return prisma.$transaction(async transaction => {
       const sessionContent = await transaction.sessionContent.findFirst({
-        where: { sessionId, contentId, session: { deletedAt: null }, content: { deletedAt: null } },
+        where: { sessionId, contentId, deletedAt: null, session: { deletedAt: null }, content: { deletedAt: null } },
         select: { session: { select: { classId: true } } },
       });
       if (!sessionContent) throw new Error("SESSION_CONTENT.NOT_FOUND");
@@ -130,6 +137,7 @@ export const TaskResultRepository = {
         sessionId,
         contentId,
         userClassId: { notIn: userClassIds },
+        sessionContent: { deletedAt: null },
       },
       data: {
         deletedAt: new Date()
@@ -139,14 +147,14 @@ export const TaskResultRepository = {
 
   async deleteTaskResult(sessionId: string, contentId: string, userClassId: string): Promise<void> {
     await prisma.taskResult.updateMany({
-      where: { sessionId, contentId, userClassId, deletedAt: null },
+      where: { sessionId, contentId, userClassId, deletedAt: null, sessionContent: { deletedAt: null } },
       data: { deletedAt: new Date() },
     });
   },
 
   async deleteTaskResultsByContent(sessionId: string, contentId: string): Promise<number> {
     return prisma.taskResult.updateMany({
-      where: { sessionId, contentId, deletedAt: null },
+      where: { sessionId, contentId, deletedAt: null, sessionContent: { deletedAt: null } },
       data: { deletedAt: new Date() },
     }).then(result => result.count);
   }

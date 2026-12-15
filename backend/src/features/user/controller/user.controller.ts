@@ -366,6 +366,7 @@ export const userController = {
             userClassId: { in: studentMembershipIds },
             deletedAt: null,
             sessionContent: {
+              deletedAt: null,
               session: { deletedAt: null },
               content: {
                 deletedAt: null,
