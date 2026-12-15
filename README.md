@@ -18,6 +18,35 @@ A full‑stack Learning Management System built with modern web technologies, su
 
 ---
 
+## 🖼️ Explore the LMS
+
+Take a look at the admin dashboard, user and class management screens, and the AI assistant in a class session.
+
+<div align="center">
+  <a href="docs/screenshots/dashboard.jpg"><img src="docs/screenshots/dashboard.jpg" alt="Admin dashboard overview" width="49%" /></a>
+  <a href="docs/screenshots/users.jpg"><img src="docs/screenshots/users.jpg" alt="User management list" width="49%" /></a>
+</div>
+<p align="center"><strong>Dashboard</strong> · <strong>User management</strong></p>
+
+### Classes
+
+<div align="center">
+  <a href="docs/screenshots/classes.jpg"><img src="docs/screenshots/classes.jpg" alt="Class management list" width="49%" /></a>
+  <a href="docs/screenshots/class-detail.jpg"><img src="docs/screenshots/class-detail.jpg" alt="Class 1 details and sessions" width="49%" /></a>
+</div>
+<p align="center"><strong>Class list</strong> · <strong>Class 1 and scheduled sessions</strong></p>
+
+### A class session and its chatbot summary
+
+Class 1 – 2026-12 – Session 1 includes an assignment and a quiz. The chatbot screenshot shows the response to “Tóm tắt những nội dung chính của buổi học này.”
+
+<p align="center">
+  <a href="docs/screenshots/class-session.jpg"><img src="docs/screenshots/class-session.jpg" alt="Class 1 session details with assignment and quiz" width="90%" /></a>
+  <a href="docs/screenshots/chatbot-summary.jpg"><img src="docs/screenshots/chatbot-summary.jpg" alt="Chatbot session summary and referenced topics" width="90%" /></a>
+</p>
+
+---
+
 ## 🧱 Tech Stack
 
 ### Backend
