@@ -494,8 +494,8 @@ export const userClassController = {
         startTime: result.sessionContent.session.startTime,
         content: result.sessionContent.content.name,
         type: {
-          HOMEWORK: "Bài tập về nhà",
-          ASSIGNMENT: "Bài tập trên lớp",
+          HOMEWORK: "Bài về nhà",
+          ASSIGNMENT: "Bài tập",
           QUIZ: "Bài kiểm tra",
           LECTURE_MATERIAL: "Tài liệu",
         }[result.sessionContent.content.type],
@@ -583,7 +583,11 @@ export const userClassController = {
 
   async updateStudentReview(req: Request<{ userClassId: string; reviewId: string }>, res: Response) {
     if (!req.user) return res.status(401).json({ message: "Unauthorized" });
-    const parsed = z.object({ content: z.string().trim().min(1).max(5000) }).safeParse(req.body);
+    const parsed = z.object({
+      content: z.string().trim().min(1).max(5000),
+      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+      reviewerId: z.uuid().optional(),
+    }).safeParse(req.body);
     if (!parsed.success) throw new BadRequestError(parsed.error.message);
     const membership = await findAccessibleUserClass(req.params.userClassId);
     if (membership.role !== UserClassRole.STUDENT) return res.status(400).json({ message: "Not a student membership" });
@@ -599,6 +603,16 @@ export const userClassController = {
       && !await hasClassRole(req.user.userId, membership.classId, UserClassRole.TEACHER_ASSISTANT)) {
       return res.status(403).json({ message: "Forbidden" });
     }
+    if (!isAdministrator(req.user)
+      && parsed.data.reviewerId
+      && parsed.data.reviewerId !== req.user.userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    if (!isAdministrator(req.user)
+      && parsed.data.reviewerId
+      && parsed.data.reviewerId !== req.user.userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
 
     const review = await prisma.review.findFirst({
       where: {
@@ -607,9 +621,12 @@ export const userClassController = {
         classId: membership.classId,
         deletedAt: null,
       },
-      select: { reviewId: true },
+      select: { reviewId: true, reviewerId: true },
     });
     if (!review) throw new NotFoundError("REVIEW.NOT_FOUND");
+    if (!isAdministrator(req.user) && review.reviewerId !== req.user.userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const updated = await prisma.review.update({
       where: { reviewId: review.reviewId },
       data: { content: parsed.data.content },
@@ -621,6 +638,98 @@ export const userClassController = {
       },
     });
     return res.json(updated);
+  },
+
+  async deleteStudentReview(req: Request<{ userClassId: string; reviewId: string }>, res: Response) {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const membership = await findAccessibleUserClass(req.params.userClassId);
+    if (membership.role !== UserClassRole.STUDENT) {
+      return res.status(400).json({ message: "Not a student membership" });
+    }
+    if (!isAdministrator(req.user) && (
+      membership.status !== UserClassStatus.ACTIVE
+      || membership.user.status !== UserStatus.ACTIVE
+      || membership.class.status !== "OPEN"
+    )) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    if (!isAdministrator(req.user)
+      && !await hasClassRole(req.user.userId, membership.classId, UserClassRole.TEACHER)
+      && !await hasClassRole(req.user.userId, membership.classId, UserClassRole.TEACHER_ASSISTANT)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const review = await prisma.review.findFirst({
+      where: {
+        reviewId: req.params.reviewId,
+        studentId: membership.userId,
+        classId: membership.classId,
+        deletedAt: null,
+      },
+      select: { reviewId: true, reviewerId: true },
+    });
+    if (!review) throw new NotFoundError("REVIEW.NOT_FOUND");
+    if (!isAdministrator(req.user) && review.reviewerId !== req.user.userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    await prisma.review.update({
+      where: { reviewId: review.reviewId },
+      data: { deletedAt: new Date() },
+    });
+    return res.status(204).send();
+  },
+
+  async createStudentReview(req: Request<{ userClassId: string }>, res: Response) {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const parsed = z.object({
+      content: z.string().trim().min(1).max(5000),
+      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+      reviewerId: z.uuid().optional(),
+    }).safeParse(req.body);
+    if (!parsed.success) throw new BadRequestError(parsed.error.message);
+    const membership = await findAccessibleUserClass(req.params.userClassId);
+    if (membership.role !== UserClassRole.STUDENT) {
+      return res.status(400).json({ message: "Not a student membership" });
+    }
+    if (!isAdministrator(req.user) && (
+      membership.status !== UserClassStatus.ACTIVE
+      || membership.user.status !== UserStatus.ACTIVE
+      || membership.class.status !== "OPEN"
+    )) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    if (!isAdministrator(req.user)
+      && !await hasClassRole(req.user.userId, membership.classId, UserClassRole.TEACHER)
+      && !await hasClassRole(req.user.userId, membership.classId, UserClassRole.TEACHER_ASSISTANT)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    if (!isAdministrator(req.user)
+      && parsed.data.reviewerId
+      && parsed.data.reviewerId !== req.user.userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const [year = 0, monthNumber = 0] = (parsed.data.month ?? "").split("-").map(Number);
+    const now = new Date();
+    const createdAt = parsed.data.month
+      ? new Date(year, monthNumber - 1, 1)
+      : now;
+
+    const created = await prisma.review.create({
+      data: {
+        studentId: membership.userId,
+        reviewerId: parsed.data.reviewerId ?? req.user.userId,
+        classId: membership.classId,
+        content: parsed.data.content,
+        createdAt,
+      },
+      select: {
+        reviewId: true,
+        content: true,
+        createdAt: true,
+        reviewer: { select: { userId: true, name: true } },
+      },
+    });
+    return res.status(201).json(created);
   },
 
   async createUserClass(req: Request<{}, {}, CreateUserClassRequest>, res: Response) {

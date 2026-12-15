@@ -7,6 +7,7 @@ import { classPublicSelect } from "../repository/class.select";
 import { createClassRequestSchema } from "@shared/src/dto/createClass/createClassRequest";
 import { updateClassRequestSchema } from "@shared/src/dto/updateClass/updateClassRequest";
 import { BadRequestError } from "@/common/errors/BadRequestError";
+import { NotFoundError } from "@/common/errors/NotFoundError";
 import { Prisma } from "@prisma/client";
 import ExcelJS from "exceljs";
 import { z } from "zod";
@@ -294,6 +295,63 @@ export const classController = {
     res.json({ ...cls, currentUserRoles });
   },
 
+  async createSchedule(req: Request<{ classId: string }>, res: Response) {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const parsed = z.object({
+      weekday: z.coerce.number().int().min(0).max(6),
+      startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+      duration: z.coerce.number().int().min(1).max(1440),
+    }).safeParse(req.body);
+    if (!parsed.success) throw new BadRequestError(parsed.error.message);
+    if (!isAdministrator(req.user)
+      && !await hasClassRole(req.user.userId, req.params.classId, UserClassRole.TEACHER)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const schedule = await prisma.schedule.create({
+      data: { classId: req.params.classId, ...parsed.data },
+    });
+    return res.status(201).json(schedule);
+  },
+
+  async updateSchedule(req: Request<{ classId: string; scheduleId: string }>, res: Response) {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const parsed = z.object({
+      weekday: z.coerce.number().int().min(0).max(6),
+      startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+      duration: z.coerce.number().int().min(1).max(1440),
+    }).safeParse(req.body);
+    if (!parsed.success) throw new BadRequestError(parsed.error.message);
+    if (!isAdministrator(req.user)
+      && !await hasClassRole(req.user.userId, req.params.classId, UserClassRole.TEACHER)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const schedule = await prisma.schedule.findFirst({
+      where: { scheduleId: req.params.scheduleId, classId: req.params.classId },
+      select: { scheduleId: true },
+    });
+    if (!schedule) throw new NotFoundError("SCHEDULE.NOT_FOUND");
+    const updated = await prisma.schedule.update({
+      where: { scheduleId: schedule.scheduleId },
+      data: parsed.data,
+    });
+    return res.json(updated);
+  },
+
+  async deleteSchedule(req: Request<{ classId: string; scheduleId: string }>, res: Response) {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    if (!isAdministrator(req.user)
+      && !await hasClassRole(req.user.userId, req.params.classId, UserClassRole.TEACHER)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    const schedule = await prisma.schedule.findFirst({
+      where: { scheduleId: req.params.scheduleId, classId: req.params.classId },
+      select: { scheduleId: true },
+    });
+    if (!schedule) throw new NotFoundError("SCHEDULE.NOT_FOUND");
+    await prisma.schedule.delete({ where: { scheduleId: schedule.scheduleId } });
+    return res.status(204).send();
+  },
+
   async getTeachers(req: Request<{ classId: string }>, res: Response) {
     if (!req.user) return res.status(401).json({ message: "Unauthorized" });
     const role = await getEffectiveClassRole(req.user, req.params.classId);
@@ -369,6 +427,267 @@ export const classController = {
       orderBy: { enrolledAt: "asc" },
     });
     return res.json(students);
+  },
+
+  async getReviews(req: Request<{ classId: string }>, res: Response) {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const role = await getEffectiveClassRole(req.user, req.params.classId);
+    if (!role) return res.status(403).json({ message: "Forbidden" });
+    if (!isAdministrator(req.user)
+      && role !== UserClassRole.TEACHER
+      && role !== UserClassRole.TEACHER_ASSISTANT) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    if (await isClosedClassForRole(req.params.classId, role)) {
+      return res.status(403).json({ error: "CLASS.CLOSED_FOR_ROLE" });
+    }
+
+    const now = new Date();
+    const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const parsed = z.object({
+      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).default(defaultMonth),
+      reviewerId: z.uuid().optional(),
+      studentId: z.uuid().optional(),
+      page: z.coerce.number().int().min(1).default(1),
+      pageSize: z.coerce.number().int().min(1).max(100).default(10),
+    }).safeParse(req.query);
+    if (!parsed.success) throw new BadRequestError(parsed.error.message);
+    const { month, reviewerId, studentId, page, pageSize } = parsed.data;
+    const [year = 0, monthNumber = 0] = month.split("-").map(Number);
+    const start = new Date(year, monthNumber - 1, 1);
+    const end = new Date(year, monthNumber, 1);
+    const activeStudentWhere: Prisma.UserClassWhereInput = {
+      classId: req.params.classId,
+      role: UserClassRole.STUDENT,
+      status: UserClassStatus.ACTIVE,
+      deletedAt: null,
+      user: { status: UserStatus.ACTIVE, deletedAt: null },
+      ...(studentId ? { userId: studentId } : {}),
+    };
+    const [activeStudents, reviewers] = await Promise.all([
+      prisma.userClass.findMany({
+        where: activeStudentWhere,
+        select: {
+          userClassId: true,
+          userId: true,
+          user: { select: { name: true } },
+        },
+        orderBy: { user: { name: "asc" } },
+      }),
+      prisma.userClass.findMany({
+        where: {
+          classId: req.params.classId,
+          role: { in: [UserClassRole.TEACHER, UserClassRole.TEACHER_ASSISTANT] },
+          status: UserClassStatus.ACTIVE,
+          deletedAt: null,
+          user: { status: UserStatus.ACTIVE, deletedAt: null },
+        },
+        select: {
+          userId: true,
+          user: { select: { name: true } },
+        },
+        orderBy: { user: { name: "asc" } },
+      }),
+    ]);
+    const reviewWhere = {
+      classId: req.params.classId,
+      createdAt: { gte: start, lt: end },
+      deletedAt: null,
+      ...(reviewerId ? { reviewerId } : {}),
+      ...(studentId ? { studentId } : {}),
+    };
+    const [reviews, reviewTotal] = await Promise.all([
+      prisma.review.findMany({
+        where: reviewWhere,
+        select: {
+          reviewId: true,
+          studentId: true,
+          content: true,
+          createdAt: true,
+          reviewer: { select: { userId: true, name: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.review.count({ where: reviewWhere }),
+    ]);
+    const reviewPairs = await prisma.review.findMany({
+      where: {
+        classId: req.params.classId,
+        createdAt: { gte: start, lt: end },
+        deletedAt: null,
+        ...(studentId ? { studentId } : {}),
+        ...(reviewerId ? { reviewerId } : {}),
+      },
+      select: { studentId: true, reviewerId: true },
+    });
+    const reviewedPairs = new Set(
+      reviewPairs.map(({ studentId: id, reviewerId: reviewer }) => `${id}:${reviewer}`),
+    );
+    const unreviewedPairs = activeStudents.flatMap(student =>
+      reviewers
+        .filter(reviewer => reviewerId === undefined || reviewer.userId === reviewerId)
+        .filter(reviewer => !reviewedPairs.has(`${student.userId}:${reviewer.userId}`))
+        .map(reviewer => ({
+          userClassId: student.userClassId,
+          userId: student.userId,
+          name: student.user.name,
+          reviewer: { userId: reviewer.userId, name: reviewer.user.name },
+        })),
+    );
+    const unreviewedTotal = unreviewedPairs.length;
+    const pagedUnreviewed = unreviewedPairs.slice(
+      (page - 1) * pageSize,
+      page * pageSize,
+    );
+    const activeStudentMap = new Map(
+      activeStudents.map(student => [student.userId, student]),
+    );
+    const reviewedStudentIds = new Set(
+      reviewPairs.map(({ studentId: id }) => id),
+    );
+
+    return res.json({
+      items: reviews.map(review => {
+        const student = activeStudentMap.get(review.studentId);
+        return {
+          userClassId: student?.userClassId ?? "",
+          userId: review.studentId,
+          name: student?.user.name ?? "Học sinh",
+          review: {
+            reviewId: review.reviewId,
+            content: review.content,
+            createdAt: review.createdAt,
+            reviewer: review.reviewer,
+          },
+        };
+      }),
+      page,
+      pageSize,
+      total: reviewTotal,
+      reviewedCount: reviewedStudentIds.size,
+      studentTotal: activeStudents.length,
+      reviewers: reviewers.map(({ userId, user }) => ({ userId, name: user.name })),
+      students: activeStudents.map(({ userId, user }) => ({ userId, name: user.name })),
+      unreviewed: pagedUnreviewed,
+      unreviewedTotal,
+    });
+  },
+
+  async exportReviews(req: Request<{ classId: string }>, res: Response) {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    const role = await getEffectiveClassRole(req.user, req.params.classId);
+    if (!role) return res.status(403).json({ message: "Forbidden" });
+    if (!isAdministrator(req.user)
+      && role !== UserClassRole.TEACHER
+      && role !== UserClassRole.TEACHER_ASSISTANT) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    if (await isClosedClassForRole(req.params.classId, role)) {
+      return res.status(403).json({ error: "CLASS.CLOSED_FOR_ROLE" });
+    }
+
+    const now = new Date();
+    const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const parsed = z.object({
+      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).default(defaultMonth),
+      reviewerId: z.uuid().optional(),
+      studentId: z.uuid().optional(),
+    }).safeParse(req.query);
+    if (!parsed.success) throw new BadRequestError(parsed.error.message);
+    const { month, reviewerId, studentId } = parsed.data;
+    const [year = 0, monthNumber = 0] = month.split("-").map(Number);
+    const start = new Date(year, monthNumber - 1, 1);
+    const end = new Date(year, monthNumber, 1);
+    const reviewWhere = {
+      classId: req.params.classId,
+      createdAt: { gte: start, lt: end },
+      deletedAt: null,
+      ...(reviewerId ? { reviewerId } : {}),
+      ...(studentId ? { studentId } : {}),
+    };
+    const [reviews, activeStudents, reviewers] = await Promise.all([
+      prisma.review.findMany({
+        where: reviewWhere,
+        select: {
+          content: true,
+          createdAt: true,
+          student: { select: { userId: true, name: true } },
+          reviewer: { select: { userId: true, name: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.userClass.findMany({
+        where: {
+          classId: req.params.classId,
+          role: UserClassRole.STUDENT,
+          status: UserClassStatus.ACTIVE,
+          deletedAt: null,
+          user: { status: UserStatus.ACTIVE, deletedAt: null },
+          ...(studentId ? { userId: studentId } : {}),
+        },
+        select: {
+          userId: true,
+          user: { select: { name: true } },
+        },
+        orderBy: { user: { name: "asc" } },
+      }),
+      prisma.userClass.findMany({
+        where: {
+          classId: req.params.classId,
+          role: { in: [UserClassRole.TEACHER, UserClassRole.TEACHER_ASSISTANT] },
+          status: UserClassStatus.ACTIVE,
+          deletedAt: null,
+          user: { status: UserStatus.ACTIVE, deletedAt: null },
+        },
+        select: { userId: true, user: { select: { name: true } } },
+        orderBy: { user: { name: "asc" } },
+      }),
+    ]);
+    const reviewedPairs = new Set(
+      reviews.map(review => `${review.student.userId}:${review.reviewer.userId}`),
+    );
+    const unreviewedPairs = activeStudents.flatMap(student =>
+      reviewers
+        .filter(reviewer => reviewerId === undefined || reviewer.userId === reviewerId)
+        .filter(reviewer => !reviewedPairs.has(`${student.userId}:${reviewer.userId}`))
+        .map(reviewer => ({
+          student: student.user.name,
+          reviewer: reviewer.user.name,
+        })),
+    );
+
+    const workbook = new ExcelJS.Workbook();
+    const reviewSheet = workbook.addWorksheet("Nhận xét");
+    reviewSheet.columns = [
+      { header: "Học sinh", key: "student", width: 28 },
+      { header: "Người nhận xét", key: "reviewer", width: 28 },
+      { header: "Nội dung nhận xét", key: "content", width: 52 },
+      { header: "Ngày nhận xét", key: "createdAt", width: 24 },
+    ];
+    for (const review of reviews) {
+      reviewSheet.addRow({
+        student: review.student.name,
+        reviewer: review.reviewer.name,
+        content: review.content,
+        createdAt: review.createdAt,
+      });
+    }
+    reviewSheet.getColumn("createdAt").numFmt = "dd/mm/yyyy hh:mm";
+
+    const unreviewedSheet = workbook.addWorksheet("Chưa nhận xét");
+    unreviewedSheet.columns = [
+      { header: "Học sinh", key: "student", width: 28 },
+      { header: "Người nhận xét", key: "reviewer", width: 28 },
+    ];
+    for (const pair of unreviewedPairs) unreviewedSheet.addRow(pair);
+
+    const content = await workbook.xlsx.writeBuffer();
+    return res
+      .type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+      .setHeader("Content-Disposition", 'attachment; filename="class-reviews.xlsx"')
+      .send(Buffer.from(content));
   },
 
   async getSessions(req: Request<{ classId: string }>, res: Response) {

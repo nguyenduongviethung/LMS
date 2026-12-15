@@ -17,6 +17,7 @@ import { FileProvider } from './features/file/FileContext';
 import { SessionDetailPage } from './features/session/SessionDetailPage';
 import { classDetailPath, AccessRole, isAdmin } from './lib/role';
 import { RoleClassDetailPage } from './features/class/RoleClassDetailPage';
+import { ClassAnalyticsPage } from './features/class/ClassAnalyticsPage';
 import { ClassSessionsPage } from './features/class/ClassSessionsPage';
 import { ClassRosterPage } from './features/class/ClassRosterPage';
 import { UserClassDetailPage } from './features/userClass/UserClassDetailPage';
@@ -53,6 +54,22 @@ const ClassDetailRoute: React.FC = () => {
           <RoleClassDetailPage role={AccessRole.ADMIN} />
         </UserClassProvider>
       </SessionProvider>
+    </ClassProvider>
+  );
+};
+
+const ClassAnalyticsRoute: React.FC = () => {
+  const { currentUser } = useAuth();
+  const { classId } = useParams<{ classId: string }>();
+  if (!currentUser || !classId) return <Navigate to="/" replace />;
+  const canAccess = isAdmin(currentUser.role)
+    || currentUser.classRoles?.some(role =>
+      role === AccessRole.TEACHER || role === AccessRole.TEACHER_ASSISTANT,
+    );
+  if (!canAccess) return <Navigate to="/" replace />;
+  return (
+    <ClassProvider>
+      <ClassAnalyticsPage />
     </ClassProvider>
   );
 };
@@ -177,6 +194,7 @@ const AppRoutes: React.FC = () => {
           path="classes/:classId"
           element={<ClassDetailRoute />}
         />
+        <Route path="classes/:classId/analytics" element={<ClassAnalyticsRoute />} />
         <Route path="classes/:classId/sessions" element={<ClassSessionsRoute role={AccessRole.ADMIN} />} />
         <Route path="classes/:classId/:rosterType" element={<ClassRosterRoute role={AccessRole.ADMIN} />} />
         {([AccessRole.TEACHER, AccessRole.TEACHER_ASSISTANT, AccessRole.STUDENT] as const).map(role => {

@@ -56,6 +56,7 @@ const routeLabels: Record<string, string> = {
   'teacher-assistant-classes': 'Lớp học',
   'student-classes': 'Lớp học',
   sessions: 'Buổi học',
+  analytics: 'Phân tích',
 };
 
 const breadcrumbResource = (segments: string[]): BreadcrumbResource | null => {
@@ -65,6 +66,7 @@ const breadcrumbResource = (segments: string[]): BreadcrumbResource | null => {
   if (route === 'user-classes') return 'userClass';
   if (['classes', 'teacher-classes', 'teacher-assistant-classes', 'student-classes'].includes(route)) return 'class';
   if (route === 'sessions') return 'session';
+  if (route === 'classes' && segments[2] === 'analytics') return 'class';
   return null;
 };
 
@@ -91,7 +93,7 @@ const menuItems = [
   { icon: BookOpen, label: 'Lớp học', path: '/classes' },
   // { icon: ClipboardCheck, label: 'Điểm danh', path: '/attendance' },
   // { icon: BookCheck, label: 'Bài tập', path: '/assignments' },
-  // { icon: FileText, label: 'Bài tập về nhà', path: '/homework' },
+  // { icon: FileText, label: 'Bài về nhà', path: '/homework' },
   // { icon: FileText, label: 'Bài kiểm tra', path: '/quizzes' },
   // { icon: MessageSquare, label: 'Nhận xét', path: '/reviews' },
   // { icon: DollarSign, label: 'Học phí', path: '/tuitions' },
@@ -265,7 +267,11 @@ export const Layout: React.FC = () => {
           : path;
     return {
       label,
-      path: isCollection ? collectionPath : path,
+      path: isCollection
+        ? collectionPath
+        : segment === 'analytics'
+          ? ''
+          : path,
     };
     });
 

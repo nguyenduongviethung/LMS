@@ -55,9 +55,9 @@ const PAGE_SIZES = [10, 20, 50];
 const activityTypes = [ContentType.ASSIGNMENT, ContentType.QUIZ, ContentType.HOMEWORK] as const;
 
 const contentTypeNames: Record<ContentType, string> = {
-  LECTURE_MATERIAL: "Tài liệu",
-  HOMEWORK: "Bài tập về nhà",
-  ASSIGNMENT: "Bài tập trên lớp",
+  LECTURE_MATERIAL: "Bài học",
+  ASSIGNMENT: "Bài tập",
+  HOMEWORK: "Bài về nhà",
   QUIZ: "Bài kiểm tra",
 };
 
@@ -69,9 +69,9 @@ const contentTypeColors: Record<ContentType, string> = {
 };
 
 const activityLabels: Record<(typeof activityTypes)[number], string> = {
-  ASSIGNMENT: "Bài tập trên lớp",
+  ASSIGNMENT: "Bài tập",
   QUIZ: "Bài kiểm tra",
-  HOMEWORK: "Bài tập về nhà",
+  HOMEWORK: "Bài về nhà",
 };
 
 const attendanceStatusLabels: Record<AttendanceStatus, string> = {
@@ -792,8 +792,8 @@ export function StudentDashboard({
                     ) : (
                       <>
                         <Line type="linear" dataKey="attendance" name="Điểm danh" stroke="#f59e0b" strokeWidth={2} connectNulls />
-                        <Line type="linear" dataKey={ContentType.ASSIGNMENT} name="Bài tập trên lớp" stroke="#2563eb" strokeWidth={2} connectNulls />
-                        <Line type="linear" dataKey={ContentType.HOMEWORK} name="Bài tập về nhà" stroke="#0d9488" strokeWidth={2} connectNulls />
+                        <Line type="linear" dataKey={ContentType.ASSIGNMENT} name="Bài tập" stroke="#2563eb" strokeWidth={2} connectNulls />
+                        <Line type="linear" dataKey={ContentType.HOMEWORK} name="Bài về nhà" stroke="#0d9488" strokeWidth={2} connectNulls />
                         <Line type="linear" dataKey={ContentType.QUIZ} name="Bài kiểm tra" stroke="#9333ea" strokeWidth={2} connectNulls />
                       </>
                     )}
@@ -819,8 +819,8 @@ export function StudentDashboard({
                       <Line type="linear" dataKey="score" name="Điểm" stroke="#2563eb" strokeWidth={2} connectNulls />
                     ) : (
                       <>
-                        <Line type="linear" dataKey={ContentType.ASSIGNMENT} name="Bài tập trên lớp" stroke="#2563eb" strokeWidth={2} connectNulls />
-                        <Line type="linear" dataKey={ContentType.HOMEWORK} name="Bài tập về nhà" stroke="#0d9488" strokeWidth={2} connectNulls />
+                        <Line type="linear" dataKey={ContentType.ASSIGNMENT} name="Bài tập" stroke="#2563eb" strokeWidth={2} connectNulls />
+                        <Line type="linear" dataKey={ContentType.HOMEWORK} name="Bài về nhà" stroke="#0d9488" strokeWidth={2} connectNulls />
                         <Line type="linear" dataKey={ContentType.QUIZ} name="Bài kiểm tra" stroke="#9333ea" strokeWidth={2} connectNulls />
                       </>
                     )}

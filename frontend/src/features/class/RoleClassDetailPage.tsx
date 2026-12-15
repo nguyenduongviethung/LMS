@@ -30,6 +30,10 @@ import { Badge } from "../../ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "../../ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { Avatar, AvatarFallback } from "../../ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
+import { Input } from "../../ui/input";
+import { Label } from "../../ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../ui/dialog";
 import { ClassStatusBadge } from "./ClassBadge";
 import { USER_CLASS_ROLE_CONFIG } from "../userClass/UserClassBadge";
 import { UserClassRole } from "@shared/src/enums/userClass.enum";
@@ -74,6 +78,113 @@ type RosterMember = {
   enrolledAt?: string | Date;
   user?: { userId?: string; name?: string; email?: string };
 };
+
+type ScheduleRow = {
+  scheduleId: string;
+  weekday: number;
+  startTime: string;
+  duration: number;
+};
+
+const WEEKDAY_LABELS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+
+const scheduleTimeRange = (startTime: string, duration: number) => {
+  const [hours = 0, minutes = 0] = startTime.split(":").map(Number);
+  const totalMinutes = hours * 60 + minutes + duration;
+  const endHours = Math.floor(totalMinutes / 60) % 24;
+  const endMinutes = totalMinutes % 60;
+  return `${startTime} - ${String(endHours).padStart(2, "0")}:${String(endMinutes).padStart(2, "0")}`;
+};
+
+function ScheduleDialog({
+  open,
+  schedule,
+  onOpenChange,
+  onSave,
+}: {
+  open: boolean;
+  schedule: ScheduleRow | null;
+  onOpenChange: (open: boolean) => void;
+  onSave: (data: Omit<ScheduleRow, "scheduleId">) => Promise<void>;
+}) {
+  const [weekday, setWeekday] = useState(schedule?.weekday ?? 1);
+  const [startTime, setStartTime] = useState(schedule?.startTime ?? "08:00");
+  const [duration, setDuration] = useState(schedule?.duration ?? 90);
+  const [working, setWorking] = useState(false);
+
+  useEffect(() => {
+    setWeekday(schedule?.weekday ?? 1);
+    setStartTime(schedule?.startTime ?? "08:00");
+    setDuration(schedule?.duration ?? 90);
+  }, [schedule, open]);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setWorking(true);
+    try {
+      await onSave({ weekday, startTime, duration });
+      onOpenChange(false);
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="gap-0 p-0 sm:max-w-xl">
+        <DialogHeader className="border-b p-6">
+          <DialogTitle>{schedule ? "Cập nhật lịch học" : "Thêm lịch học"}</DialogTitle>
+          <DialogDescription>
+            Thiết lập thứ, giờ bắt đầu và thời lượng cho lịch học định kỳ.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit}>
+          <div className="grid grid-cols-1 gap-x-6 gap-y-5 p-6 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="schedule-weekday">Thứ trong tuần</Label>
+              <Select value={String(weekday)} onValueChange={value => setWeekday(Number(value))}>
+                <SelectTrigger id="schedule-weekday" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {WEEKDAY_LABELS.map((label, index) => (
+                    <SelectItem key={index} value={String(index)}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="schedule-start">Giờ bắt đầu</Label>
+              <Input
+                id="schedule-start"
+                type="time"
+                value={startTime}
+                onChange={event => setStartTime(event.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="schedule-duration">Thời lượng (phút)</Label>
+              <Input
+                id="schedule-duration"
+                type="number"
+                min={1}
+                max={1440}
+                value={duration}
+                onChange={event => setDuration(Number(event.target.value))}
+                required
+              />
+            </div>
+          </div>
+          <DialogFooter className="border-t px-6 py-4">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={working}>Hủy</Button>
+            <Button type="submit" className="bg-blue-600 text-white hover:bg-blue-700" disabled={working}>
+              {working ? "Đang lưu..." : "Lưu"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 const rosterConfig: Record<RosterType, { label: string; className: string }> = {
   teachers: USER_CLASS_ROLE_CONFIG[UserClassRole.TEACHER],
@@ -128,6 +239,10 @@ export const RoleClassDetailPage: React.FC<{ role: AccessRole }> = ({ role }) =>
   const [openDeleteClass, setOpenDeleteClass] = useState(false);
   const [confirmStatusChange, setConfirmStatusChange] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [scheduleTarget, setScheduleTarget] = useState<ScheduleRow | null>(null);
+  const [scheduleDeleteTarget, setScheduleDeleteTarget] = useState<ScheduleRow | null>(null);
+  const [scheduleWorking, setScheduleWorking] = useState(false);
   const isAdministrator = role === AccessRole.ADMIN;
   const canManageClass = isAdministrator || role === AccessRole.TEACHER;
   const isStudent = role === AccessRole.STUDENT;
@@ -278,6 +393,39 @@ export const RoleClassDetailPage: React.FC<{ role: AccessRole }> = ({ role }) =>
     setOpenCreateSession(false);
   };
 
+  const saveSchedule = async (data: Omit<ScheduleRow, "scheduleId">) => {
+    const isUpdate = scheduleTarget !== null;
+    try {
+      if (scheduleTarget) {
+        await api.put(`/classes/${classId}/schedules/${scheduleTarget.scheduleId}`, data);
+      } else {
+        await api.post(`/classes/${classId}/schedules`, data);
+      }
+      await fetchClass(classId);
+      setScheduleTarget(null);
+      toast.success(isUpdate ? "Đã cập nhật lịch học" : "Đã thêm lịch học");
+    } catch (error) {
+      handleApiError(error);
+      throw error;
+    }
+  };
+
+  const deleteSchedule = async () => {
+    if (!scheduleDeleteTarget) return;
+    setScheduleWorking(true);
+    try {
+      await api.delete(`/classes/${classId}/schedules/${scheduleDeleteTarget.scheduleId}`);
+      await fetchClass(classId);
+      setScheduleDeleteTarget(null);
+      toast.success("Đã xóa lịch học");
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setScheduleWorking(false);
+    }
+  };
+
+
   if (!currentClass) return <p className="text-gray-500">Đang tải thông tin lớp...</p>;
 
   const cls = currentClass.data;
@@ -292,6 +440,13 @@ export const RoleClassDetailPage: React.FC<{ role: AccessRole }> = ({ role }) =>
           <p className="mt-1 text-gray-500">Chi tiết thông tin lớp học, quản lý thành viên và danh sách buổi học</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {!isStudent && (
+            <Button variant="outline" asChild>
+              <Link to={`/classes/${classId}/analytics`}>
+                <CalendarDays className="mr-2 size-4" />Phân tích lớp
+              </Link>
+            </Button>
+          )}
           {canManageClass && (
             <Button variant="outline" onClick={() => setOpenUpdateClass(true)}>
               <Pencil className="mr-2 size-4" />Chỉnh sửa
@@ -348,59 +503,121 @@ export const RoleClassDetailPage: React.FC<{ role: AccessRole }> = ({ role }) =>
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle>Buổi học ({sessions.length} buổi)</CardTitle>
+            <CardTitle>Lịch học định kỳ hàng tuần</CardTitle>
             {canManageClass && (
               <Button
                 size="sm"
-                onClick={() => setOpenCreateSession(true)}
                 className="bg-blue-600 text-white hover:bg-blue-700"
+                onClick={() => {
+                  setScheduleTarget(null);
+                  setScheduleDialogOpen(true);
+                }}
               >
-                <Plus className="mr-2 size-4" />Thêm buổi học
+                <Plus className="mr-2 size-4" />Thêm lịch học
               </Button>
             )}
           </CardHeader>
-          {recentSessions.length === 0 ? (
-            <CardContent className="text-sm text-muted-foreground">Chưa có buổi học.</CardContent>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-[#faf9fc] hover:bg-[#faf9fc]">
-                  <TableHead className="pl-6 pr-4">Tên buổi học</TableHead>
-                  <TableHead className="px-4">Thời gian</TableHead>
-                  <TableHead className="px-4">Mô tả</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentSessions.map(({ data: session }) => (
-                  <TableRow key={session.sessionId}>
-                    <TableCell className="pl-6 pr-4">
-                      <Link className="font-medium text-blue-700 hover:underline" to={`/sessions/${session.sessionId}`}>
-                        {session.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap px-4">
-                      {session.startTime ? formatSessionDateTime(session.startTime, session.duration) : "Chưa xếp lịch"}
-                    </TableCell>
-                    <TableCell className="max-w-[240px] truncate px-4">
-                      {session.description || "—"}
-                    </TableCell>
-                  </TableRow>
+          <CardContent>
+            {cls.schedules.length ? (
+              <div className="space-y-2">
+                {cls.schedules.map(schedule => (
+                  <div key={schedule.scheduleId} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+                    <span className="font-medium">
+                      {WEEKDAY_LABELS[schedule.weekday] ?? `Ngày ${schedule.weekday}`}
+                      {schedule.startTime ? `: ${scheduleTimeRange(schedule.startTime, schedule.duration)}` : ""}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-muted-foreground">{schedule.duration} phút</span>
+                      {canManageClass && (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="size-8"
+                            title="Sửa lịch học"
+                            onClick={() => {
+                              setScheduleTarget(schedule);
+                              setScheduleDialogOpen(true);
+                            }}
+                          >
+                            <Pencil className="size-4 text-blue-600" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="size-8 text-red-600 hover:text-red-700"
+                            title="Xóa lịch học"
+                            onClick={() => setScheduleDeleteTarget(schedule)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-          <div className="flex items-center justify-between border-t px-5 py-3 text-sm">
-            <span className="text-muted-foreground">Hiển thị {Math.min(5, sessions.length)} / {sessions.length} buổi học</span>
-            <Button variant="link" size="sm" asChild className="text-blue-700">
-              <Link to={classResourcePath(role, classId, "sessions")}>
-                Xem tất cả {sessions.length} buổi học <ArrowRight className="ml-1 size-4" />
-              </Link>
-            </Button>
-          </div>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Chưa có lịch học định kỳ.</p>
+            )}
+          </CardContent>
         </Card>
       </div>
+
+      <Card className="overflow-hidden">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle>Buổi học ({sessions.length} buổi)</CardTitle>
+          {canManageClass && (
+            <Button
+              size="sm"
+              onClick={() => setOpenCreateSession(true)}
+              className="bg-blue-600 text-white hover:bg-blue-700"
+            >
+              <Plus className="mr-2 size-4" />Thêm buổi học
+            </Button>
+          )}
+        </CardHeader>
+        {recentSessions.length === 0 ? (
+          <CardContent className="text-sm text-muted-foreground">Chưa có buổi học.</CardContent>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-[#faf9fc] hover:bg-[#faf9fc]">
+                <TableHead className="pl-6 pr-4">Tên buổi học</TableHead>
+                <TableHead className="px-4">Thời gian</TableHead>
+                <TableHead className="px-4">Mô tả</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {recentSessions.map(({ data: session }) => (
+                <TableRow key={session.sessionId}>
+                  <TableCell className="pl-6 pr-4">
+                    <Link className="font-medium text-blue-700 hover:underline" to={`/sessions/${session.sessionId}`}>
+                      {session.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap px-4">
+                    {session.startTime ? formatSessionDateTime(session.startTime, session.duration) : "Chưa xếp lịch"}
+                  </TableCell>
+                  <TableCell className="max-w-[240px] truncate px-4">
+                    {session.description || "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        <div className="flex items-center justify-between border-t px-5 py-3 text-sm">
+          <span className="text-muted-foreground">Hiển thị {Math.min(5, sessions.length)} / {sessions.length} buổi học</span>
+          <Button variant="link" size="sm" asChild className="text-blue-700">
+            <Link to={classResourcePath(role, classId, "sessions")}>
+              Xem tất cả {sessions.length} buổi học <ArrowRight className="ml-1 size-4" />
+            </Link>
+          </Button>
+        </div>
+      </Card>
 
       {!isStudent && (
         <div className="grid gap-4 lg:grid-cols-3">
@@ -528,6 +745,38 @@ export const RoleClassDetailPage: React.FC<{ role: AccessRole }> = ({ role }) =>
         classId={classId}
         className={cls.name}
       />
+      <ScheduleDialog
+        open={scheduleDialogOpen}
+        schedule={scheduleTarget}
+        onOpenChange={open => {
+          setScheduleDialogOpen(open);
+          if (!open) setScheduleTarget(null);
+        }}
+        onSave={saveSchedule}
+      />
+      <AlertDialog open={scheduleDeleteTarget !== null} onOpenChange={open => { if (!open && !scheduleWorking) setScheduleDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa lịch học?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Lịch học {scheduleDeleteTarget ? WEEKDAY_LABELS[scheduleDeleteTarget.weekday] : ""} lúc {scheduleDeleteTarget?.startTime} sẽ bị xóa.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={scheduleWorking}>Hủy</AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button
+                type="button"
+                className="bg-red-600 text-white hover:bg-red-700"
+                disabled={scheduleWorking}
+                onClick={event => { event.preventDefault(); void deleteSchedule(); }}
+              >
+                {scheduleWorking ? "Đang xóa..." : "Xóa"}
+              </Button>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {createRosterType && (
         <CreateUserClassDialog
           open

@@ -239,7 +239,7 @@ function WarningCard({
   items,
 }: {
   title: string;
-  items: { title: string; detail: string; href?: string }[];
+  items: { title: string; detail: string; href?: string; actionLabel?: string }[];
 }) {
   return (
     <Card>
@@ -254,7 +254,7 @@ function WarningCard({
             </div>
             {item.href && (
               <Button asChild size="sm" className="ml-auto bg-blue-600 text-white hover:bg-blue-700">
-                <Link to={item.href}>Điểm danh ngay</Link>
+                <Link to={item.href}>{item.actionLabel ?? "Xử lý ngay"}</Link>
               </Button>
             )}
           </div>
@@ -398,17 +398,20 @@ function StaffRoleContent({
         title: `${session.className} - ${session.name}`,
         detail: "Chưa điểm danh đầy đủ học sinh.",
         href: `/sessions/${session.sessionId}`,
+        actionLabel: "Điểm danh ngay",
       })),
       ...sessions.filter(session => session.gradingComplete < session.gradingTotal).slice(0, 3).map(session => ({
         title: `${session.className} - ${session.name}`,
         detail: "Còn bài tập chưa chấm điểm.",
         href: `/sessions/${session.sessionId}`,
+        actionLabel: "Chấm bài ngay",
       })),
     ]
     : unassigned.slice(0, 3).map(session => ({
       title: `${session.className} - ${session.name}`,
       detail: "Chưa tạo buổi học mới tuần này.",
       href: `/sessions/${session.sessionId}`,
+      actionLabel: "Tạo buổi học ngay",
     }));
 
   return (
